@@ -98,6 +98,9 @@ func parseSelector(s string) (*selector, error) {
 	if next {
 		return nil, errors.New("> needs a part on each side")
 	}
+	if len(out.parts) > 8 {
+		return nil, errors.New("selector: 8 parts at most")
+	}
 	return out, nil
 }
 
@@ -230,11 +233,27 @@ func (c *compound) match(n *html.Node) bool {
 }
 
 // matches reports whether n fits the whole selector, looking up no further than scope.
+// A memo of (node, part) answers keeps matching linear in the page's depth.
 func (s *selector) matches(n, scope *html.Node) bool {
-	return s.matchAt(n, len(s.parts)-1, scope)
+	return s.matchAt(n, len(s.parts)-1, scope, map[memoKey]bool{})
 }
 
-func (s *selector) matchAt(n *html.Node, i int, scope *html.Node) bool {
+type memoKey struct {
+	n *html.Node
+	i int
+}
+
+func (s *selector) matchAt(n *html.Node, i int, scope *html.Node, memo map[memoKey]bool) bool {
+	k := memoKey{n, i}
+	if v, ok := memo[k]; ok {
+		return v
+	}
+	v := s.matchOnce(n, i, scope, memo)
+	memo[k] = v
+	return v
+}
+
+func (s *selector) matchOnce(n *html.Node, i int, scope *html.Node, memo map[memoKey]bool) bool {
 	if !s.parts[i].match(n) {
 		return false
 	}
@@ -245,10 +264,10 @@ func (s *selector) matchAt(n *html.Node, i int, scope *html.Node) bool {
 		return false
 	}
 	if s.child[i] {
-		return n.Parent != nil && s.matchAt(n.Parent, i-1, scope)
+		return n.Parent != nil && s.matchAt(n.Parent, i-1, scope, memo)
 	}
 	for p := n.Parent; p != nil; p = p.Parent {
-		if s.matchAt(p, i-1, scope) {
+		if s.matchAt(p, i-1, scope, memo) {
 			return true
 		}
 		if p == scope {
@@ -293,6 +312,28 @@ func (s *selector) first(root *html.Node) *html.Node {
 	return found
 }
 
+// maxDepth bounds how deeply a page may nest; deeper pages are refused.
+const maxDepth = 256
+
+func tooDeep(root *html.Node) bool {
+	type at struct {
+		n *html.Node
+		d int
+	}
+	stack := []at{{root, 0}}
+	for len(stack) > 0 {
+		x := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		if x.d > maxDepth {
+			return true
+		}
+		for c := x.n.FirstChild; c != nil; c = c.NextSibling {
+			stack = append(stack, at{c, x.d + 1})
+		}
+	}
+	return false
+}
+
 type htmlRow struct {
 	n    *html.Node
 	plan *htmlPlan
@@ -300,7 +341,7 @@ type htmlRow struct {
 
 func (p *htmlPlan) rows(raw []byte) ([]row, error) {
 	doc, err := html.Parse(bytes.NewReader(raw))
-	if err != nil {
+	if err != nil || tooDeep(doc) {
 		return nil, ErrNotList
 	}
 	var out []row

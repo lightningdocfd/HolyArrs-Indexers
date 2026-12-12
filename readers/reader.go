@@ -37,6 +37,7 @@ var (
 	ErrNotList   = errors.New("the site answered with something that is not its result list")
 	ErrSignedOut = errors.New("the site asks to sign in again")
 	ErrBlocked   = errors.New("the site showed a bot check or a block page")
+	ErrTooBig    = errors.New("the site's answer is larger than 8 MB")
 )
 
 // Spec is the "reader" part of a card.
@@ -259,7 +260,13 @@ func (f *field) value(rw row) string {
 }
 
 // Read turns an answer into items.
+// MaxAnswer is the largest answer Read accepts.
+const MaxAnswer = 8 << 20
+
 func (r *Reader) Read(raw []byte) ([]Item, error) {
+	if len(raw) > MaxAnswer {
+		return nil, ErrTooBig
+	}
 	if err := r.screen(raw); err != nil {
 		return nil, err
 	}

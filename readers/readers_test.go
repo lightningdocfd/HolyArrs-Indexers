@@ -3,6 +3,7 @@ package readers
 import (
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 )
@@ -132,6 +133,20 @@ func TestHTMLTable(t *testing.T) {
 	r, _ := Compile(s, "https://example.org")
 	if _, err := r.Read([]byte(`<p>Please log in</p>`)); !errors.Is(err, ErrSignedOut) {
 		t.Fatal(err)
+	}
+}
+
+func TestHTMLDeepPageIsQuick(t *testing.T) {
+	s := spec(t, `{"type":"html","items":"div div div tr","fields":{"title":"a b c d","link":{"from":"a","attr":"href"}}}`)
+	r, _ := Compile(s, "https://example.org")
+	page := strings.Repeat("<div>", 250) + "<table><tr><td><a href=/x>t</a></td></tr></table>"
+	start := time.Now()
+	r.Read([]byte(page))
+	if time.Since(start) > time.Second {
+		t.Fatal("deep page too slow")
+	}
+	if _, err := r.Read([]byte(strings.Repeat("<div>", 300))); !errors.Is(err, ErrNotList) {
+		t.Fatalf("too deep should be refused: %v", err)
 	}
 }
 
