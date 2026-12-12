@@ -30,7 +30,11 @@
 
 | Site | What's on it | For | Account | Reader |
 |---|---|---|---|---|
+| [ACG.RIP](sites/acgrip/card.json) | Anime, music and games from Chinese and Japanese groups. | Movies, Shows | Open | `rss` |
+| [EZTV](sites/eztv/card.json) | TV episodes, found by the show's IMDb id. | Shows | Open | `json` |
+| [Internet Archive](sites/internetarchive/card.json) | Public domain and freely shared films, shows and music from archive.org. | Movies, Shows, Music | Open | `json` |
 | [Knaben](sites/knaben/card.json) | Searches many public torrent sites at once and answers with one list. | Movies, Shows, Music | Open | `json` |
+| [Mikan](sites/mikan/card.json) | Anime releases from Chinese subtitle groups, by season. | Movies, Shows | Open | `rss` |
 | [Nyaa](sites/nyaa/card.json) | The largest public tracker for anime, in many languages. | Movies, Shows | Open | `rss` |
 | [SubsPlease](sites/subsplease/card.json) | New anime episodes with English subtitles, usually within hours of airing. | Shows | Open | `json` |
 | [TorrentsCSV](sites/torrentscsv/card.json) | An open database of torrents that anyone can search or download. | Movies, Shows, Music | Open | `json` |

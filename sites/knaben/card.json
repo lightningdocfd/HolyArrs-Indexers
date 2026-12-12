@@ -29,14 +29,15 @@
     "items": "hits",
     "fields": {
       "title": "title",
-      "link": "magnetUrl",
+      "link": {"from": "magnetUrl", "else": "link"},
       "hash": "hash",
       "info": "details",
       "size": "bytes",
       "seeders": "seeders",
       "leechers": "peers",
       "date": "date",
-      "category": "category"
+      "category": "category",
+      "id": "id"
     }
   },
   "maintainers": ["CoderLuii"]

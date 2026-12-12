@@ -10,7 +10,9 @@
       "seeders": 5,
       "leechers": 1,
       "published": "2024-01-22T21:45:44Z",
-      "imdb": "30849138"
+      "imdb": "30849138",
+      "id": "937C8886C8FD31240898B0DE40DE9E104A926F7E",
+      "language": "fr"
     },
     {
       "title": "Matrix: Generation (2024) 1080p WEBRip 2.0 x264 -YTS",
@@ -21,7 +23,9 @@
       "seeders": 13,
       "leechers": 4,
       "published": "2024-01-22T22:19:09Z",
-      "imdb": "30849138"
+      "imdb": "30849138",
+      "id": "47C3A66A7D04065607F97AAB5CBFA651C136D90A",
+      "language": "fr"
     },
     {
       "title": "The Matrix Resurrections (2021) 720p BluRay 2.0 x264 -YTS",
@@ -32,7 +36,9 @@
       "seeders": 40,
       "leechers": 9,
       "published": "2022-02-19T13:38:40Z",
-      "imdb": "10838180"
+      "imdb": "10838180",
+      "id": "107FACDA1820DF8212022863FFFA19A971563595",
+      "language": "en"
     }
   ]
 }

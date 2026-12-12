@@ -1,0 +1,52 @@
+{
+  "$schema": "../../schema/card.schema.json",
+  "format": 1,
+  "id": "eztv",
+  "name": "EZTV",
+  "about": "TV episodes, found by the show's IMDb id.",
+  "languages": [
+    "en"
+  ],
+  "kinds": [
+    "tv"
+  ],
+  "private": false,
+  "addresses": [
+    "https://eztvx.to"
+  ],
+  "sign_in": {
+    "type": "none"
+  },
+  "pacing": {
+    "gap_ms": 3000,
+    "per_hour": 100,
+    "timeout_ms": 20000
+  },
+  "search": {
+    "path": "/api/get-torrents?limit=100&imdb_id={imdb_number}"
+  },
+  "latest": {
+    "path": "/api/get-torrents?limit=100"
+  },
+  "search_text": "imdb",
+  "reader": {
+    "type": "json",
+    "items": "torrents",
+    "fields": {
+      "title": {
+        "from": "title"
+      },
+      "link": "magnet_url",
+      "hash": "hash",
+      "size": "size_bytes",
+      "seeders": "seeds",
+      "leechers": "peers",
+      "date": "date_released_unix",
+      "imdb": "imdb_id",
+      "id": "hash"
+    }
+  },
+  "maintainers": [
+    "CoderLuii"
+  ]
+}

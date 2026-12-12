@@ -30,6 +30,8 @@ type Item struct {
 	Grabs     *int      `json:"grabs,omitempty"`
 	Published time.Time `json:"published,omitzero"`
 	IMDb      string    `json:"imdb,omitempty"`
+	ID        string    `json:"id,omitempty"`
+	Language  string    `json:"language,omitempty"`
 }
 
 // The ways an answer can be wrong. HolyArrs shows each in plain words.
@@ -47,13 +49,24 @@ type Spec struct {
 	Fields      map[string]Field `json:"fields"`
 	SignedOutIf []string         `json:"signed_out_if,omitempty"`
 	BlockedIf   []string         `json:"blocked_if,omitempty"`
+	// DateOrder says how the site writes slashed dates: "dmy" (the
+	// default) or "mdy".
+	DateOrder string `json:"date_order,omitempty"`
+	// Trackers go into a magnet built from the hash.
+	Trackers []string `json:"trackers,omitempty"`
+	// MagnetName takes the title from the magnet's name when it has one.
+	MagnetName bool `json:"magnet_name,omitempty"`
+	// SkipCategories drops results of these site categories.
+	SkipCategories []string `json:"skip_categories,omitempty"`
 }
 
 // Field says where one value sits. In a card it is either a short string
 // (a path, or a template when it holds "{") or an object.
 type Field struct {
-	From     string            `json:"from,omitempty"`
-	Attr     string            `json:"attr,omitempty"`
+	From string `json:"from,omitempty"`
+	Attr string `json:"attr,omitempty"`
+	// Else is a second path, read when From gives nothing.
+	Else     string            `json:"else,omitempty"`
 	Template string            `json:"template,omitempty"`
 	Re       string            `json:"re,omitempty"`
 	Map      map[string]string `json:"map,omitempty"`
@@ -81,7 +94,7 @@ func (f *Field) UnmarshalJSON(b []byte) error {
 }
 
 // FieldNames are the fields a card may fill. Title, and a link or a hash, are required.
-var FieldNames = []string{"title", "link", "hash", "info", "size", "seeders", "leechers", "grabs", "date", "category", "imdb"}
+var FieldNames = []string{"title", "link", "hash", "info", "size", "seeders", "leechers", "grabs", "date", "category", "imdb", "id", "language"}
 
 // Types are the readers there are.
 var Types = []string{"json", "rss", "html"}
@@ -93,6 +106,7 @@ type row interface {
 
 type field struct {
 	path, attr string
+	other      string
 	tmpl       []part
 	re         *regexp.Regexp
 	mapping    map[string]string
@@ -139,6 +153,9 @@ func Compile(s Spec, base string) (*Reader, error) {
 		}
 		r.fields[name] = cf
 	}
+	if s.DateOrder != "" && s.DateOrder != "dmy" && s.DateOrder != "mdy" {
+		return nil, errors.New(`reader: "date_order" is "dmy" or "mdy"`)
+	}
 	switch s.Type {
 	case "json":
 		if s.Items == "" {
@@ -162,7 +179,7 @@ func Compile(s Spec, base string) (*Reader, error) {
 }
 
 func compileField(f Field) (*field, error) {
-	cf := &field{path: f.From, attr: f.Attr, mapping: f.Map}
+	cf := &field{path: f.From, attr: f.Attr, other: f.Else, mapping: f.Map}
 	if f.Template != "" {
 		if f.From != "" {
 			return nil, errors.New(`use "from" or "template", not both`)
@@ -243,6 +260,9 @@ func (f *field) value(rw row) string {
 		v = strings.Join(strings.Fields(b.String()), " ")
 	} else {
 		v, _ = rw.get(f.path, f.attr)
+		if strings.TrimSpace(v) == "" && f.other != "" {
+			v, _ = rw.get(f.other, f.attr)
+		}
 	}
 	if f.re != nil {
 		m := f.re.FindStringSubmatch(v)
@@ -320,28 +340,41 @@ func (r *Reader) get(name string, rw row) string {
 
 func (r *Reader) item(rw row) (Item, bool) {
 	it := Item{Title: strings.Join(strings.Fields(r.get("title", rw)), " ")}
-	if it.Title == "" {
+	it.Link = r.abs(r.get("link", rw))
+	if r.spec.MagnetName && strings.HasPrefix(it.Link, "magnet:") {
+		if u, err := url.Parse(it.Link); err == nil {
+			if dn := strings.Join(strings.Fields(u.Query().Get("dn")), " "); dn != "" {
+				it.Title = dn
+			}
+		}
+	}
+	it.Category = r.get("category", rw)
+	if it.Title == "" || contains(r.spec.SkipCategories, it.Category) {
 		return it, false
 	}
-	it.Link = r.abs(r.get("link", rw))
 	it.InfoHash = InfoHash(r.get("hash", rw))
 	if it.InfoHash == "" && strings.HasPrefix(it.Link, "magnet:") {
 		it.InfoHash = magnetHash(it.Link)
 	}
-	if it.Link == "" && it.InfoHash != "" {
+	// With trackers the card asks for a magnet; the link is the fallback.
+	if (it.Link == "" || len(r.spec.Trackers) > 0 && !strings.HasPrefix(it.Link, "magnet:")) && it.InfoHash != "" {
 		it.Link = "magnet:?xt=urn:btih:" + it.InfoHash + "&dn=" + url.QueryEscape(it.Title)
+		for _, t := range r.spec.Trackers {
+			it.Link += "&tr=" + url.QueryEscape(t)
+		}
 	}
 	if it.Link == "" {
 		return it, false
 	}
 	it.InfoURL = r.abs(r.get("info", rw))
-	it.Category = r.get("category", rw)
 	it.Size = Size(r.get("size", rw))
 	it.Seeders = Count(r.get("seeders", rw))
 	it.Leechers = Count(r.get("leechers", rw))
 	it.Grabs = Count(r.get("grabs", rw))
-	it.Published = Date(r.get("date", rw))
+	it.Published = Date(r.get("date", rw), r.spec.DateOrder)
 	it.IMDb = IMDb(r.get("imdb", rw))
+	it.ID = r.get("id", rw)
+	it.Language = r.get("language", rw)
 	return it, true
 }
 
@@ -354,7 +387,7 @@ func (r *Reader) abs(s string) string {
 		return ""
 	}
 	u = r.base.ResolveReference(u)
-	if u.Scheme != "https" && !(u.Scheme == "http" && u.Host == r.base.Host) {
+	if u.Scheme != "https" && u.Scheme != "http" {
 		return ""
 	}
 	return u.String()

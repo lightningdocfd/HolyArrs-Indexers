@@ -30,6 +30,7 @@
     },
     "search": {"$ref": "#/$defs/request"},
     "latest": {"$ref": "#/$defs/request", "description": "Optional: the site's newest list, read without words."},
+    "search_text": {"enum": ["title", "episode_number", "imdb"], "description": "What {text} holds. Left out: the title with the episode or year."},
     "categories": {
       "type": "object", "additionalProperties": false,
       "properties": {"movie": {"$ref": "#/$defs/ids"}, "tv": {"$ref": "#/$defs/ids"}, "music": {"$ref": "#/$defs/ids"}, "book": {"$ref": "#/$defs/ids"}},
@@ -46,10 +47,15 @@
             "title": {"$ref": "#/$defs/field"}, "link": {"$ref": "#/$defs/field"}, "hash": {"$ref": "#/$defs/field"},
             "info": {"$ref": "#/$defs/field"}, "size": {"$ref": "#/$defs/field"}, "seeders": {"$ref": "#/$defs/field"},
             "leechers": {"$ref": "#/$defs/field"}, "grabs": {"$ref": "#/$defs/field"}, "date": {"$ref": "#/$defs/field"},
-            "category": {"$ref": "#/$defs/field"}, "imdb": {"$ref": "#/$defs/field"}
+            "category": {"$ref": "#/$defs/field"}, "imdb": {"$ref": "#/$defs/field"},
+            "id": {"$ref": "#/$defs/field"}, "language": {"$ref": "#/$defs/field"}
           },
           "anyOf": [{"required": ["link"]}, {"required": ["hash"]}]
         },
+        "date_order": {"enum": ["dmy", "mdy"], "description": "How the site writes slashed dates. Day first when left out."},
+        "trackers": {"type": "array", "items": {"type": "string"}, "description": "With these, a magnet is built from the hash and used before the link."},
+        "magnet_name": {"type": "boolean", "description": "Take the title from the magnet's name when it has one."},
+        "skip_categories": {"type": "array", "items": {"type": "string"}},
         "signed_out_if": {"type": "array", "items": {"type": "string"}, "description": "Words on the page that mean the sign-in ran out."},
         "blocked_if": {"type": "array", "items": {"type": "string"}, "description": "Words on the page that mean a bot check or block."}
       }
@@ -75,6 +81,7 @@
           "type": "object", "additionalProperties": false,
           "properties": {
             "from": {"type": "string"},
+            "else": {"type": "string", "description": "A second path, read when from gives nothing."},
             "attr": {"type": "string", "description": "html: read this attribute instead of the text."},
             "template": {"type": "string"},
             "re": {"type": "string", "description": "A pattern with one ( ) group: the part to keep."},

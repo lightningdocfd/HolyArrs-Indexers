@@ -12,9 +12,12 @@
   "pacing": {"gap_ms": 5000, "per_hour": 200, "timeout_ms": 20000},
   "search": {"path": "/?page=rss&q={text}&c={category}&f=0&s=seeders&o=desc"},
   "latest": {"path": "/?page=rss&c={category}&f=0"},
+  "search_text": "episode_number",
   "categories": {"movie": ["1_0"], "tv": ["1_0"]},
   "reader": {
     "type": "rss",
+    "trackers": ["http://nyaa.tracker.wf:7777/announce"],
+    "skip_categories": ["1_1"],
     "fields": {
       "title": "title",
       "link": "link",
@@ -25,7 +28,8 @@
       "leechers": "leechers",
       "grabs": "downloads",
       "date": "pubDate",
-      "category": "category"
+      "category": "categoryId",
+      "id": "guid"
     }
   },
   "maintainers": ["CoderLuii"]

@@ -12,12 +12,15 @@
   "pacing": {"gap_ms": 2000, "per_hour": 100, "timeout_ms": 20000},
   "search": {"path": "/api/?f=search&tz=UTC&s={text}"},
   "latest": {"path": "/api/?f=latest&tz=UTC"},
+  "search_text": "title",
   "reader": {
     "type": "json",
+    "magnet_name": true,
     "items": "*.downloads",
     "fields": {
       "title": "[SubsPlease] {^show} - {^episode} ({res}p)",
       "link": "magnet",
+      "id": "magnet",
       "size": {"from": "magnet", "re": "[?&]xl=(\\d+)"},
       "date": "^release_date"
     }

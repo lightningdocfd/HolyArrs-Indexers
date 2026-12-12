@@ -25,18 +25,22 @@ const MaxBytes = 32 << 10
 
 // Card is one site, as data.
 type Card struct {
-	Schema      string              `json:"$schema,omitempty"`
-	Format      int                 `json:"format"`
-	ID          string              `json:"id"`
-	Name        string              `json:"name"`
-	About       string              `json:"about"`
-	Languages   []string            `json:"languages"`
-	Kinds       []string            `json:"kinds"`
-	Private     bool                `json:"private"`
-	Addresses   []string            `json:"addresses"`
-	SignIn      SignIn              `json:"sign_in"`
-	Pacing      Pacing              `json:"pacing"`
-	Search      Request             `json:"search"`
+	Schema    string   `json:"$schema,omitempty"`
+	Format    int      `json:"format"`
+	ID        string   `json:"id"`
+	Name      string   `json:"name"`
+	About     string   `json:"about"`
+	Languages []string `json:"languages"`
+	Kinds     []string `json:"kinds"`
+	Private   bool     `json:"private"`
+	Addresses []string `json:"addresses"`
+	SignIn    SignIn   `json:"sign_in"`
+	Pacing    Pacing   `json:"pacing"`
+	Search    Request  `json:"search"`
+	// SearchText says what {text} holds: "" (title with the episode or
+	// year), "title", "episode_number" (Show 05) or "imdb" (the IMDb id,
+	// else the title).
+	SearchText  string              `json:"search_text,omitempty"`
 	Latest      *Request            `json:"latest,omitempty"`
 	Categories  map[string][]string `json:"categories,omitempty"`
 	Reader      readers.Spec        `json:"reader"`
@@ -182,6 +186,9 @@ func (c *Card) Check() error {
 			}
 		}
 	}
+	if !has([]string{"", "title", "episode_number", "imdb"}, c.SearchText) {
+		bad(`search_text: "title", "episode_number" or "imdb"`)
+	}
 	checkReq("search", &c.Search)
 	if !strings.Contains(c.Search.Path+string(c.Search.Body), "{text}") && !strings.Contains(c.Search.Path+string(c.Search.Body), "{imdb") {
 		bad("search: needs {text} or {imdb} somewhere")
@@ -227,8 +234,10 @@ type Query struct {
 	TMDB, TVDB      string
 	Season, Episode int
 	Kind            string // movie, tv, music, book
-	Key, Cookie     string // from the secret store
-	Page, Limit     int
+	// Kinds asks for several at once, as a newest list does.
+	Kinds       []string
+	Key, Cookie string // from the secret store
+	Page, Limit int
 }
 
 // Built is a request ready to send.
@@ -274,7 +283,7 @@ func (c *Card) Build(r *Request, address string, q Query) (Built, error) {
 func (c *Card) values(q Query) map[string][]string {
 	v := map[string][]string{"text": {q.Text}, "key": {q.Key}, "cookie": {q.Cookie}, "tmdb": {q.TMDB}, "tvdb": {q.TVDB}}
 	if n := readers.IMDb(q.IMDb); n != "" {
-		v["imdb_number"] = []string{n}
+		v["imdb_number"] = []string{fmt.Sprintf("%07s", n)}
 		v["imdb"] = []string{fmt.Sprintf("tt%07s", n)}
 	}
 	if q.Season > 0 {
@@ -289,7 +298,15 @@ func (c *Card) values(q Query) map[string][]string {
 	if q.Limit > 0 {
 		v["limit"] = []string{strconv.Itoa(q.Limit)}
 	}
-	if cats := c.Categories[q.Kind]; len(cats) > 0 {
+	var cats []string
+	for _, k := range append([]string{q.Kind}, q.Kinds...) {
+		for _, id := range c.Categories[k] {
+			if !has(cats, id) {
+				cats = append(cats, id)
+			}
+		}
+	}
+	if len(cats) > 0 {
 		v["categories"] = cats
 		v["category"] = cats[:1]
 	}

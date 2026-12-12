@@ -9,9 +9,10 @@
   "private": false,
   "addresses": ["https://movies-api.accel.li"],
   "sign_in": {"type": "none"},
-  "pacing": {"gap_ms": 2000, "per_hour": 100, "timeout_ms": 20000},
+  "pacing": {"gap_ms": 2500, "per_hour": 100, "timeout_ms": 20000},
   "search": {"path": "/api/v2/list_movies.json?query_term={text}&limit=50&sort_by=date_added&order_by=desc"},
   "latest": {"path": "/api/v2/list_movies.json?limit=50&sort_by=date_added&order_by=desc"},
+  "search_text": "imdb",
   "reader": {
     "type": "json",
     "items": "data.movies.*.torrents",
@@ -24,7 +25,9 @@
       "seeders": "seeds",
       "leechers": "peers",
       "date": "date_uploaded_unix",
-      "imdb": "^imdb_code"
+      "imdb": "^imdb_code",
+      "id": "hash",
+      "language": "^language"
     }
   },
   "maintainers": ["CoderLuii"]

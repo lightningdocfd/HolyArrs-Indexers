@@ -62,6 +62,10 @@ func planHTML(items string, fields map[string]*field) (*htmlPlan, error) {
 		if err := add(sel); err != nil {
 			return nil, err
 		}
+		other, _, _ := strings.Cut(f.other, "@")
+		if err := add(other); err != nil {
+			return nil, err
+		}
 		for _, t := range f.tmpl {
 			sel, _, _ := strings.Cut(t.path, "@")
 			if err := add(sel); err != nil {

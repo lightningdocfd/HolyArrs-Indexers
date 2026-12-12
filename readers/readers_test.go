@@ -183,7 +183,7 @@ func TestValues(t *testing.T) {
 	if h := InfoHash("magnet:?xt=urn:btih:7NFUTGVJDI3NIJFBLOWDAA3RLMLWTGFE"); h != "fb4b499aa91a36d424a15bac3003715b176998a4" {
 		t.Errorf("base32 magnet: %q", h)
 	}
-	if d := Date("1700000000"); d.Year() != 2023 {
+	if d := Date("1700000000", ""); d.Year() != 2023 {
 		t.Errorf("unix date %v", d)
 	}
 	if n := Count("1,204"); n == nil || *n != 1204 {

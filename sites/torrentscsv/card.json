@@ -17,6 +17,7 @@
     "fields": {
       "title": "name",
       "hash": "infohash",
+      "id": "infohash",
       "size": "size_bytes",
       "seeders": "seeders",
       "leechers": "leechers",

@@ -4,6 +4,7 @@ import (
 	"encoding/hex"
 	"math"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -27,10 +28,7 @@ func Size(s string) int64 {
 	if i >= 0 {
 		num, unit = strings.TrimSpace(s[:i]), strings.ToLower(strings.TrimSpace(s[i:]))
 	}
-	if strings.Count(num, ",") == 1 && !strings.Contains(num, ".") && len(num)-strings.IndexByte(num, ',') != 4 {
-		num = strings.Replace(num, ",", ".", 1) // 1,5 GB
-	}
-	num = strings.ReplaceAll(num, ",", "")
+	num = plainNumber(num)
 	f, err := strconv.ParseFloat(num, 64)
 	if err != nil || f < 0 {
 		return 0
@@ -53,6 +51,23 @@ func Size(s string) int64 {
 	return int64(v)
 }
 
+// plainNumber turns "1,204.5", "1.204,5", "1,5" and "1.234.567" into a
+// number Go reads. With both marks the last one is the decimal point.
+func plainNumber(num string) string {
+	comma, dot := strings.LastIndexByte(num, ','), strings.LastIndexByte(num, '.')
+	switch {
+	case comma >= 0 && dot >= 0 && comma > dot: // 1.234,5
+		return strings.Replace(strings.ReplaceAll(num, ".", ""), ",", ".", 1)
+	case comma >= 0 && dot >= 0:
+		return strings.ReplaceAll(num, ",", "")
+	case strings.Count(num, ".") > 1:
+		return strings.ReplaceAll(num, ".", "")
+	case strings.Count(num, ",") == 1 && len(num)-comma != 4: // 1,5
+		return strings.Replace(num, ",", ".", 1)
+	}
+	return strings.ReplaceAll(num, ",", "")
+}
+
 // Count reads a whole number such as "1,204" or "12"; nil when there is none.
 func Count(s string) *int {
 	s = strings.ReplaceAll(strings.TrimSpace(s), ",", "")
@@ -69,11 +84,13 @@ func Count(s string) *int {
 var dateLayouts = []string{
 	time.RFC3339Nano, time.RFC1123Z, time.RFC1123, "Mon, 2 Jan 2006 15:04:05 -0700",
 	"2006-01-02 15:04:05", "2006-01-02T15:04:05", "2006-01-02 15:04", "2006-01-02",
-	"02/01/2006", "Jan 2, 2006", "2 Jan 2006",
+	"2006/01/02 15:04:05", "2006/01/02 15:04", "2006/01/02", "Jan 2, 2006", "2 Jan 2006",
 }
 
-// Date reads unix seconds or a common written date, always as UTC.
-func Date(s string) time.Time {
+// Date reads unix seconds or a common written date, always as UTC. order
+// is "mdy" for a site that writes the month first in slashed dates; the
+// default is day first. A part above 12 settles it either way.
+func Date(s, order string) time.Time {
 	s = strings.TrimSpace(s)
 	if s == "" {
 		return time.Time{}
@@ -89,7 +106,29 @@ func Date(s string) time.Time {
 			return t.UTC()
 		}
 	}
-	return time.Time{}
+	return slashedDate(s, order)
+}
+
+var slashed = regexp.MustCompile(`^(\d{1,2})/(\d{1,2})/(\d{4})(?:,? (\d{1,2}):(\d{2})(?::(\d{2}))?)?$`)
+
+func slashedDate(s, order string) time.Time {
+	m := slashed.FindStringSubmatch(s)
+	if m == nil {
+		return time.Time{}
+	}
+	var n [6]int
+	for i := range n {
+		n[i], _ = strconv.Atoi(m[i+1])
+	}
+	day, month := n[0], n[1]
+	if (order == "mdy" && day <= 12) || month > 12 {
+		day, month = month, day
+	}
+	t := time.Date(n[2], time.Month(month), day, n[3], n[4], n[5], 0, time.UTC)
+	if t.Day() != day || int(t.Month()) != month {
+		return time.Time{}
+	}
+	return t
 }
 
 // InfoHash returns a lowercase 40-character hex hash, or "".
