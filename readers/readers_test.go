@@ -152,6 +152,11 @@ func TestHTMLDeepPageIsQuick(t *testing.T) {
 	if _, err := r.Read([]byte(strings.Repeat("<b><i><div>", 200000))); !errors.Is(err, ErrNotList) || time.Since(start) > time.Second {
 		t.Fatalf("hostile markup should be refused quickly: %v", err)
 	}
+	for _, bad := range []string{strings.Repeat("<div></span>", 2000), strings.Repeat("<div/>", 2000)} {
+		if _, err := r.Read([]byte(bad)); !errors.Is(err, ErrNotList) {
+			t.Fatalf("stray end tags and <div/> must not hide depth: %v", err)
+		}
+	}
 }
 
 func TestCompileRefusals(t *testing.T) {

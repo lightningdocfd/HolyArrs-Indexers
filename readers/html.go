@@ -322,7 +322,8 @@ const maxDepth = 256
 func safeToParse(raw []byte) bool {
 	const maxTokens, maxOpen = 400000, 4 * maxDepth
 	z := html.NewTokenizer(bytes.NewReader(raw))
-	open := 0
+	var stack []string        // open tags, by name
+	count := map[string]int{} // how many of each name are open
 	for n := 0; ; n++ {
 		if n > maxTokens {
 			return false
@@ -330,16 +331,28 @@ func safeToParse(raw []byte) bool {
 		switch z.Next() {
 		case html.ErrorToken:
 			return true
-		case html.StartTagToken:
-			name, _ := z.TagName()
-			if !voidTags[string(name)] {
-				if open++; open > maxOpen {
+		case html.StartTagToken, html.SelfClosingTagToken: // "/>" does not close <div/>
+			b, _ := z.TagName()
+			if name := string(b); !voidTags[name] {
+				stack = append(stack, name)
+				count[name]++
+				if len(stack) > maxOpen {
 					return false
 				}
 			}
 		case html.EndTagToken:
-			if open > 0 {
-				open--
+			b, _ := z.TagName()
+			name := string(b)
+			if count[name] == 0 {
+				continue // closes nothing that is open
+			}
+			for { // pop up to and including the matching tag
+				top := stack[len(stack)-1]
+				stack = stack[:len(stack)-1]
+				count[top]--
+				if top == name {
+					break
+				}
 			}
 		}
 	}
