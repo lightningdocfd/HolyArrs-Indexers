@@ -148,6 +148,10 @@ func TestHTMLDeepPageIsQuick(t *testing.T) {
 	if _, err := r.Read([]byte(strings.Repeat("<div>", 300))); !errors.Is(err, ErrNotList) {
 		t.Fatalf("too deep should be refused: %v", err)
 	}
+	start = time.Now()
+	if _, err := r.Read([]byte(strings.Repeat("<b><i><div>", 200000))); !errors.Is(err, ErrNotList) || time.Since(start) > time.Second {
+		t.Fatalf("hostile markup should be refused quickly: %v", err)
+	}
 }
 
 func TestCompileRefusals(t *testing.T) {

@@ -315,6 +315,38 @@ func (s *selector) first(root *html.Node) *html.Node {
 // maxDepth bounds how deeply a page may nest; deeper pages are refused.
 const maxDepth = 256
 
+// safeToParse is a cheap first pass with the tokenizer: it refuses pages
+// with far too many tags or far too deep nesting before the full parse,
+// whose repair rules can be slow on hostile markup. Its limits are looser
+// than maxDepth, since tags such as <p> and <li> often go unclosed.
+func safeToParse(raw []byte) bool {
+	const maxTokens, maxOpen = 400000, 4 * maxDepth
+	z := html.NewTokenizer(bytes.NewReader(raw))
+	open := 0
+	for n := 0; ; n++ {
+		if n > maxTokens {
+			return false
+		}
+		switch z.Next() {
+		case html.ErrorToken:
+			return true
+		case html.StartTagToken:
+			name, _ := z.TagName()
+			if !voidTags[string(name)] {
+				if open++; open > maxOpen {
+					return false
+				}
+			}
+		case html.EndTagToken:
+			if open > 0 {
+				open--
+			}
+		}
+	}
+}
+
+var voidTags = map[string]bool{"area": true, "base": true, "br": true, "col": true, "embed": true, "hr": true, "img": true, "input": true, "link": true, "meta": true, "source": true, "track": true, "wbr": true}
+
 func tooDeep(root *html.Node) bool {
 	type at struct {
 		n *html.Node
@@ -340,6 +372,9 @@ type htmlRow struct {
 }
 
 func (p *htmlPlan) rows(raw []byte) ([]row, error) {
+	if !safeToParse(raw) {
+		return nil, ErrNotList
+	}
 	doc, err := html.Parse(bytes.NewReader(raw))
 	if err != nil || tooDeep(doc) {
 		return nil, ErrNotList
