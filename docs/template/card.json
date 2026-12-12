@@ -1,0 +1,53 @@
+{
+  "$schema": "../../schema/card.schema.json",
+  "format": 1,
+  "id": "example",
+  "name": "Example",
+  "about": "One short line about what the site has.",
+  "languages": [
+    "en"
+  ],
+  "kinds": [
+    "movie",
+    "tv"
+  ],
+  "private": false,
+  "addresses": [
+    "https://example.org"
+  ],
+  "sign_in": {
+    "type": "none"
+  },
+  "pacing": {
+    "gap_ms": 2000,
+    "per_hour": 100,
+    "timeout_ms": 20000
+  },
+  "search": {
+    "path": "/api/search?q={text}&cat={category}"
+  },
+  "reader": {
+    "type": "json",
+    "items": "results",
+    "fields": {
+      "title": "name",
+      "hash": "info_hash",
+      "info": "url",
+      "size": "size",
+      "seeders": "seeders",
+      "leechers": "leechers",
+      "date": "added"
+    }
+  },
+  "maintainers": [
+    "your-github-name"
+  ],
+  "categories": {
+    "movie": [
+      "1"
+    ],
+    "tv": [
+      "2"
+    ]
+  }
+}

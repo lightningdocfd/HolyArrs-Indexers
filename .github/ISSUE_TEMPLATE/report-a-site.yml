@@ -1,0 +1,25 @@
+name: Report a site
+description: A site card finds nothing, finds the wrong things, or fails.
+labels: ["site broken"]
+body:
+  - type: input
+    id: site
+    attributes:
+      label: Site id
+      placeholder: knaben
+    validations:
+      required: true
+  - type: input
+    id: holyarrs
+    attributes:
+      label: HolyArrs version
+      placeholder: 1.4.0
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you searched for, what you expected, and what you got. Paste the message HolyArrs showed. Leave out API keys and cookies.
+    validations:
+      required: true

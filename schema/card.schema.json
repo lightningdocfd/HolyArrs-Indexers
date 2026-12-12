@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/HolyArrs/HolyArrs-Indexers/blob/main/schema/card.schema.json",
+  "title": "HolyArrs site card",
+  "description": "One site HolyArrs can search, as data. cardcheck applies a few more rules than this file can say; run it before a pull request.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "id", "name", "about", "languages", "kinds", "private", "addresses", "sign_in", "pacing", "search", "reader", "maintainers"],
+  "properties": {
+    "$schema": {"type": "string"},
+    "format": {"const": 1, "description": "Card format version. HolyArrs skips cards newer than it understands."},
+    "id": {"type": "string", "pattern": "^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$", "description": "Lowercase letters, numbers and dashes. Same as the folder name."},
+    "name": {"type": "string", "minLength": 1, "maxLength": 60},
+    "about": {"type": "string", "minLength": 1, "maxLength": 160, "description": "One short line shown in the site picker."},
+    "languages": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^[a-z]{2,3}$"}, "description": "Languages most releases are in, as two-letter codes."},
+    "kinds": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["movie", "tv", "music", "book"]}},
+    "private": {"type": "boolean", "description": "true when the site needs an account."},
+    "addresses": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^https://[^?#]*[^/]$"}, "description": "Main address first, then mirrors HolyArrs may switch to."},
+    "sign_in": {
+      "type": "object", "additionalProperties": false, "required": ["type"],
+      "properties": {"type": {"enum": ["none", "key", "cookie"], "description": "What a person gives HolyArrs. The value goes into HolyArrs' secret store and fills {key} or {cookie}."}}
+    },
+    "pacing": {
+      "type": "object", "additionalProperties": false, "required": ["gap_ms", "per_hour", "timeout_ms"],
+      "properties": {
+        "gap_ms": {"type": "integer", "minimum": 500, "maximum": 600000, "description": "Least time between two calls."},
+        "per_hour": {"type": "integer", "minimum": 1, "maximum": 3600, "description": "Most calls in an hour."},
+        "timeout_ms": {"type": "integer", "minimum": 2000, "maximum": 60000}
+      }
+    },
+    "search": {"$ref": "#/$defs/request"},
+    "latest": {"$ref": "#/$defs/request", "description": "Optional: the site's newest list, read without words."},
+    "categories": {
+      "type": "object", "additionalProperties": false,
+      "properties": {"movie": {"$ref": "#/$defs/ids"}, "tv": {"$ref": "#/$defs/ids"}, "music": {"$ref": "#/$defs/ids"}, "book": {"$ref": "#/$defs/ids"}},
+      "description": "The site's own category ids for each kind. They fill {category} (the first) and {categories} (all)."
+    },
+    "reader": {
+      "type": "object", "additionalProperties": false, "required": ["type", "fields"],
+      "properties": {
+        "type": {"enum": ["json", "rss", "html"]},
+        "items": {"type": "string", "description": "json: path to the list, with * to go into every entry (data.movies.*.torrents). html: selector of one result row. rss: not used."},
+        "fields": {
+          "type": "object", "additionalProperties": false, "required": ["title"],
+          "properties": {
+            "title": {"$ref": "#/$defs/field"}, "link": {"$ref": "#/$defs/field"}, "hash": {"$ref": "#/$defs/field"},
+            "info": {"$ref": "#/$defs/field"}, "size": {"$ref": "#/$defs/field"}, "seeders": {"$ref": "#/$defs/field"},
+            "leechers": {"$ref": "#/$defs/field"}, "grabs": {"$ref": "#/$defs/field"}, "date": {"$ref": "#/$defs/field"},
+            "category": {"$ref": "#/$defs/field"}, "imdb": {"$ref": "#/$defs/field"}
+          },
+          "anyOf": [{"required": ["link"]}, {"required": ["hash"]}]
+        },
+        "signed_out_if": {"type": "array", "items": {"type": "string"}, "description": "Words on the page that mean the sign-in ran out."},
+        "blocked_if": {"type": "array", "items": {"type": "string"}, "description": "Words on the page that mean a bot check or block."}
+      }
+    },
+    "maintainers": {"type": "array", "minItems": 1, "items": {"type": "string"}, "description": "GitHub names of the people who look after this card."}
+  },
+  "$defs": {
+    "ids": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+    "request": {
+      "type": "object", "additionalProperties": false, "required": ["path"],
+      "properties": {
+        "method": {"enum": ["GET", "POST"]},
+        "path": {"type": "string", "pattern": "^/", "description": "Added to the address. Slots: {text} {imdb} {imdb_number} {tmdb} {tvdb} {season} {episode} {category} {categories} {key} {cookie} {page} {limit}. A query pair whose slot is empty is left out."},
+        "body": {"type": "object", "description": "POST only. A string that is only a slot takes the value's type; an empty slot removes its key."},
+        "headers": {"type": "object", "additionalProperties": {"type": "string"}}
+      }
+    },
+    "field": {
+      "description": "A path (json), a child name (rss) or a selector (html). With { } it is a template: \"{^title} ({^year}) {quality}\". {name|a=A,b=B} swaps values; ^ looks one list up.",
+      "oneOf": [
+        {"type": "string", "minLength": 1},
+        {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "from": {"type": "string"},
+            "attr": {"type": "string", "description": "html: read this attribute instead of the text."},
+            "template": {"type": "string"},
+            "re": {"type": "string", "description": "A pattern with one ( ) group: the part to keep."},
+            "map": {"type": "object", "additionalProperties": {"type": "string"}, "description": "Swap whole values, such as {\"yes\": \"1\"}."}
+          }
+        }
+      ]
+    }
+  }
+}

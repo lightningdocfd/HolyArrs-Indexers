@@ -1,0 +1,42 @@
+name: Ask for a site
+description: A site you'd like HolyArrs to search.
+labels: ["site request"]
+body:
+  - type: input
+    id: site
+    attributes:
+      label: Site name and address
+      placeholder: Example Tracker, https://example.org
+    validations:
+      required: true
+  - type: dropdown
+    id: account
+    attributes:
+      label: Does it need an account?
+      options:
+        - No, anyone can search it
+        - Yes, with an API key
+        - Yes, with a sign-in
+    validations:
+      required: true
+  - type: checkboxes
+    id: kinds
+    attributes:
+      label: What's on it
+      options:
+        - label: Movies
+        - label: Shows
+        - label: Music
+        - label: Books
+  - type: textarea
+    id: how
+    attributes:
+      label: How it can be searched
+      description: Does it have an API, an RSS feed or only web pages? A link to its API page helps.
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Before you send
+      options:
+        - label: The site allows searching by programs like HolyArrs.
+          required: true
