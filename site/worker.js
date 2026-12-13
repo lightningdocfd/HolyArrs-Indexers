@@ -9,6 +9,10 @@ const REQUEST = `https://github.com/${REPO}/issues/new?template=request-a-site.y
 const REPORT = `https://github.com/${REPO}/issues/new?template=report-a-site.yml`;
 const CONTACT = "support@holyarrs.com";
 const SITE = "https://holyarrs.com";
+const HOME = "https://indexers.holyarrs.com/";
+// The share cover follows holyarrs.com's seasonal covers; swap the file with the season.
+const COVER = "xmas-indexers-1200x630.jpg";
+const COVER_SRC = `https://raw.githubusercontent.com/${REPO}/main/site/img/${COVER}`;
 // The shell (header, footer, styles) comes from the plugins page, the closest page in kind.
 const SHELL = `${SITE}/plugins/`;
 
@@ -24,6 +28,14 @@ export default {
       }
       case "/status.json":
         return Response.json(await status(env), { headers: { "cache-control": "public, max-age=300" } });
+      case `/img/social/${COVER}`: {
+        const r = await fetch(COVER_SRC, { cf: { cacheTtl: 86400, cacheEverything: true } });
+        return new Response(r.body, { status: r.status, headers: { "content-type": "image/jpeg", "cache-control": "public, max-age=86400" } });
+      }
+      case "/robots.txt":
+        return new Response(`User-agent: *\nAllow: /\nSitemap: ${HOME}sitemap.xml\n`, { headers: { "content-type": "text/plain" } });
+      case "/sitemap.xml":
+        return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${HOME}</loc><changefreq>daily</changefreq></url></urlset>\n`, { headers: { "content-type": "application/xml" } });
       case "/":
         return page(await cards(), await status(env));
       default:
@@ -77,24 +89,32 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", 
 const KIND = { movie: "Movies", tv: "Shows", music: "Music", anime: "Anime", book: "Books" };
 const LANG = new Intl.DisplayNames(["en"], { type: "language" });
 const lang = (l) => { try { return LANG.of(l); } catch { return l; } };
-const TITLE = "HolyArrs indexers";
-const DESC = "Every site HolyArrs can search, kept as small signed cards anyone can add to.";
+const TITLE = "Indexers · HolyArrs";
+const DESC = "Every site HolyArrs searches, and which ones answer right now. Each site is a small signed card anyone can add to.";
 
 function state(st) {
-  if (!st) return `<span class="pl-card__badge pixel">Not checked yet</span>`;
+  if (!st) return `<span class="pixel ix-st">Not checked yet</span>`;
   const when = new Date(st.at).toUTCString().replace(" GMT", " UTC");
-  return `<span class="pl-card__badge pixel ix-st ${st.ok ? "ix-up" : "ix-down"}" title="Checked ${esc(when)}">${st.ok ? "Answering" : "Not answering"}</span>`;
+  return `<span class="pixel ix-st ${st.ok ? "ix-up" : "ix-down"}" title="Checked ${esc(when)}">${st.ok ? "Answering" : "Not answering"}</span>`;
 }
 
 function main(list, st) {
   const up = list.filter((c) => st[c.id]?.ok).length;
-  const items = list.map((c) => `<li class="pl-card"><div class="pl-card__link">
-      <span class="pl-card__name">${esc(c.name)}</span>
-      <span class="pl-card__by">${(c.kinds || []).map((k) => esc(KIND[k] || k)).join(" · ")}</span>
-      <span class="pl-card__tags"><i>${c.private ? "Private" : "Public"}</i>${(c.languages || []).map((l) => `<i>${esc(lang(l))}</i>`).join("")}</span>
-      <span class="pl-card__sum">${esc(c.about)}</span>
-      ${state(st[c.id])}
-    </div></li>`).join("");
+  const items = list.map((c) => {
+    const kinds = (c.kinds || []).map((k) => KIND[k] || k);
+    const langs = (c.languages || []).map(lang);
+    const now = !st[c.id] ? "unknown" : st[c.id].ok ? "up" : "down";
+    return `<li class="ix-row" data-name="${esc(c.name.toLowerCase())}" data-text="${esc((c.name + " " + c.about).toLowerCase())}" data-has="${esc(kinds.join("|"))}" data-lang="${esc(langs.join("|"))}" data-access="${c.private ? "Private" : "Public"}" data-now="${now}">
+      <div class="ix-site"><b>${esc(c.name)}</b><span>${esc(c.about)}</span></div>
+      <div class="ix-has">${esc(kinds.join(" · "))}</div>
+      <div class="ix-lang">${esc(langs.join(", ") || "Any")}</div>
+      <div class="ix-access">${c.private ? "Private" : "Public"}</div>
+      <div class="ix-now">${state(st[c.id])}</div>
+    </li>`;
+  }).join("");
+  const opts = (vals) => [...new Set(vals)].sort().map((v) => `<option>${esc(v)}</option>`).join("");
+  const allKinds = list.flatMap((c) => (c.kinds || []).map((k) => KIND[k] || k));
+  const allLangs = list.flatMap((c) => (c.languages || []).map(lang));
   return `
     <section class="tv-stage ix-stage">
       <div class="tv-stage__in">
@@ -108,24 +128,116 @@ function main(list, st) {
     <section class="tv-sec" id="list">
       <h2>Sites you can search</h2>
       <p class="ix-note">${up} of ${list.length} answered our last check. We check each site's front page every 6 hours.</p>
-      <ul class="pl-grid">${items || "<li>The list is not published yet.</li>"}</ul>
+      <form class="ix-filters" role="search" onsubmit="return false">
+        <label><span>Search</span><input type="search" name="q" placeholder="Name or what it has" autocomplete="off"></label>
+        <label><span>Has</span><select name="has"><option value="">All</option>${opts(allKinds)}</select></label>
+        <label><span>Language</span><select name="lang"><option value="">All</option>${opts(allLangs)}</select></label>
+        <label><span>Access</span><select name="access"><option value="">All</option><option>Public</option><option>Private</option></select></label>
+        <label><span>Right now</span><select name="now"><option value="">All</option><option value="up">Answering</option><option value="down">Not answering</option></select></label>
+      </form>
+      <p class="ix-count" aria-live="polite"></p>
+      <ul class="ix-list">
+        <li class="ix-row ix-head"><button type="button" data-sort="name" aria-sort="ascending">Site</button><button type="button" data-sort="has">Has</button><button type="button" data-sort="lang">Languages</button><button type="button" data-sort="access">Access</button><button type="button" data-sort="now">Right now</button></li>
+        ${items || "<li class=\"ix-row\">The list is not published yet.</li>"}
+      </ul>
+      ${SCRIPT}
       <p class="ix-note">This page lists sites only. It hosts nothing and links to no releases. Run a site and want it off the list? Email <a href="mailto:${CONTACT}">${CONTACT}</a> and it leaves with the next list.</p>
     </section>`;
 }
+
+// Filter and sort run in the page; with scripts off the full list still shows.
+const SCRIPT = `<script>
+(() => {
+  const list = document.querySelector(".ix-list"), f = document.querySelector(".ix-filters"), count = document.querySelector(".ix-count");
+  const rows = [...list.querySelectorAll(".ix-row:not(.ix-head)")];
+  const order = { up: 0, unknown: 1, down: 2 };
+  let key = "name", dir = 1;
+  function apply() {
+    const q = f.q.value.trim().toLowerCase();
+    let shown = 0;
+    for (const r of rows) {
+      const d = r.dataset;
+      const ok = (!q || d.text.includes(q)) && (!f.has.value || d.has.split("|").includes(f.has.value)) &&
+        (!f.lang.value || d.lang.split("|").includes(f.lang.value)) && (!f.access.value || d.access === f.access.value) &&
+        (!f.now.value || d.now === f.now.value);
+      r.hidden = !ok; shown += ok;
+    }
+    const val = (r) => key === "now" ? order[r.dataset.now] : (r.dataset[key] || "").toLowerCase();
+    rows.sort((a, b) => (val(a) > val(b) ? 1 : val(a) < val(b) ? -1 : a.dataset.name.localeCompare(b.dataset.name)) * dir).forEach((r) => list.append(r));
+    count.textContent = shown === rows.length ? rows.length + " sites" : shown + " of " + rows.length + " sites";
+  }
+  f.addEventListener("input", apply);
+  list.querySelector(".ix-head").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    dir = key === b.dataset.sort ? -dir : 1; key = b.dataset.sort;
+    for (const x of list.querySelectorAll(".ix-head button")) x.removeAttribute("aria-sort");
+    b.setAttribute("aria-sort", dir > 0 ? "ascending" : "descending");
+    apply();
+  });
+  apply();
+})();
+</script>`;
 
 const STYLE = `<style>
   .ix-stage .tv-stage__in { grid-template-columns: 1fr; }
   .ix-note { color: var(--muted, inherit); max-width: 70ch; margin: 12px 0 24px; }
   .ix-note a { color: inherit; }
-  .pl-card__link { cursor: default; }
+  .ix-list { list-style: none; margin: 0 0 24px; padding: 0; border: 1px solid var(--ink); background: var(--paper-2, var(--paper)); box-shadow: 3px 3px 0 var(--shadow, var(--ink)); }
+  .ix-row { display: grid; grid-template-columns: minmax(0, 2.4fr) 1.2fr 1.2fr .8fr 1.1fr; gap: 20px; align-items: baseline; padding: 16px 20px; border-top: 1px solid var(--line); }
+  .ix-row:first-child { border-top: 0; }
+  .ix-head { font: 400 12px/1 var(--pixel); text-transform: uppercase; letter-spacing: var(--pixel-tracking); word-spacing: var(--pixel-word-spacing); color: var(--muted, inherit); padding-block: 14px; }
+  .ix-head button { all: unset; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+  .ix-head button:focus-visible { outline: 2px solid var(--red, #d22f25); outline-offset: 3px; }
+  .ix-head button::after { content: "\\2195"; opacity: .35; }
+  .ix-head button[aria-sort="ascending"]::after { content: "\\2191"; opacity: 1; }
+  .ix-head button[aria-sort="descending"]::after { content: "\\2193"; opacity: 1; }
+  .ix-filters { display: grid; grid-template-columns: 2fr repeat(4, 1fr); gap: 12px; margin: 0 0 12px; }
+  .ix-filters label { display: grid; gap: 6px; }
+  .ix-filters span { font: 400 12px/1 var(--pixel); text-transform: uppercase; letter-spacing: var(--pixel-tracking); word-spacing: var(--pixel-word-spacing); color: var(--muted, inherit); }
+  .ix-filters input, .ix-filters select { font: 400 15px/1.2 var(--sans); color: var(--ink); background: var(--paper-2, var(--paper)); border: 1px solid var(--ink); border-radius: 0; padding: 10px 12px; min-height: 44px; width: 100%; box-sizing: border-box; }
+  .ix-count { font-size: 14px; color: var(--muted, inherit); margin: 0 0 12px; }
+  .ix-row[hidden] { display: none; }
+  .ix-site b { display: block; font: 400 22px/1.15 var(--serif); }
+  .ix-site span { display: block; font-size: 14px; color: var(--muted, inherit); margin-top: 4px; }
+  .ix-has, .ix-lang, .ix-access { font-size: 15px; }
+  .ix-st { font: 400 12px/1 var(--pixel); text-transform: uppercase; letter-spacing: var(--pixel-tracking); word-spacing: var(--pixel-word-spacing); white-space: nowrap; }
   .ix-st::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; background: currentColor; }
   .ix-up::before { background: #2fbf71; }
   .ix-down::before { background: var(--red, #d22f25); }
+  @media (max-width: 760px) {
+    .ix-filters { grid-template-columns: 1fr 1fr; }
+    .ix-filters label:first-child { grid-column: 1 / -1; }
+    .ix-head { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+    .ix-row { grid-template-columns: 1fr auto; gap: 6px 12px; padding: 14px 16px; }
+    .ix-site { grid-column: 1 / -1; }
+    .ix-has, .ix-lang { grid-column: 1; font-size: 14px; }
+    .ix-access { grid-column: 2; grid-row: 2; text-align: right; font-size: 14px; }
+    .ix-now { grid-column: 2; grid-row: 3; text-align: right; }
+  }
   @media (max-width: 700px) {
     .ix-stage { padding-bottom: 24px; }
     .ix-stage + #list { margin-top: 0; padding-top: 16px; }
   }
 </style>`;
+
+function seo(list) {
+  const ld = {
+    "@context": "https://schema.org", "@type": "CollectionPage", name: TITLE, description: DESC, url: HOME,
+    isPartOf: { "@type": "WebSite", name: "HolyArrs", url: SITE + "/" },
+    mainEntity: { "@type": "ItemList", numberOfItems: list.length, itemListElement: list.map((c, i) => ({ "@type": "ListItem", position: i + 1, name: c.name, description: c.about })) },
+  };
+  return `
+<meta property="og:image" content="${HOME}img/social/${COVER}">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="HolyArrs Indexers. Every site HolyArrs searches, and which ones answer right now.">
+<meta name="twitter:title" content="${TITLE}">
+<meta name="twitter:description" content="${DESC}">
+<meta name="twitter:image" content="${HOME}img/social/${COVER}">
+<meta name="robots" content="index, follow">
+<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>`;
+}
 
 // page puts our list inside holyarrs.com's plugins page: same header, footer,
 // fonts and styles, so it always matches the main site.
@@ -145,7 +257,8 @@ async function page(list, st) {
     .on('meta[property="og:title"]', { element(el) { el.setAttribute("content", TITLE); } })
     .on('meta[property="og:url"], link[rel="canonical"]', { element(el) { el.setAttribute(el.tagName === "link" ? "href" : "content", "https://indexers.holyarrs.com/"); } })
     .on('script[type="application/ld+json"], script[src*="holydash"], script[src*="cloudflareinsights"]', { element(el) { el.remove(); } })
-    .on("head", { element(el) { el.append(STYLE, { html: true }); } })
+    .on('meta[property="og:image"], meta[name="twitter:image"], meta[name="twitter:title"], meta[name="twitter:description"], meta[property^="og:image:"], link[rel="alternate"]', { element(el) { el.remove(); } })
+    .on("head", { element(el) { el.append(STYLE + seo(list), { html: true }); } })
     .on("main", { element(el) { el.setInnerContent(main(list, st), { html: true }); } })
     .on("header a[href], footer a[href]", abs("href"))
     .on('a[aria-current="page"]', { element(el) { el.removeAttribute("aria-current"); } })
