@@ -23,7 +23,7 @@
     f.classList.add("pv4");
     const row = document.createElement("div"); row.className = "ix-field pv4-chips";
     row.innerHTML = `<span>Category</span><div class="pvc"></div>`;
-    pick("has").closest(".ix-field").replaceWith(row); row.append(pick("has")); pick("has").hidden = true;
+    const pk = pick("has"); pk.closest(".ix-field").replaceWith(row); row.append(pk); pk.hidden = true;
     render = () => {
       row.querySelector(".pvc").innerHTML = opts("has").filter((li) => li.dataset.v).map((li) => `<button type="button" class="pvchip" aria-pressed="${get("has") === li.dataset.v}" data-v="${li.dataset.v}">${li.innerHTML}</button>`).join("");
     };
