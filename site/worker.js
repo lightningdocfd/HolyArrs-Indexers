@@ -117,7 +117,11 @@ const ACCESS = {
 };
 const access = (c) => (c.private ? "private" : c.sign_in && c.sign_in.type && c.sign_in.type !== "none" ? "signup" : "open");
 // How the file reaches you. Cards are torrent sites unless they say otherwise.
-const PROTO = { torrent: ["TORRENT", "Downloaded from other people through a torrent client"], usenet: ["USENET", "Downloaded from a news server; the site gives an NZB file"], direct: ["DIRECT", "A plain web download from the site itself"] };
+const PROTO = {
+  torrent: ["TORRENT", "Downloaded from other people through a torrent client", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4v8a3 3 0 0 0 6 0V4h4v8a7 7 0 0 1-14 0z"/><path d="M5 8h4M15 8h4"/></svg>'],
+  usenet: ["USENET", "Downloaded from a news server; the site gives an NZB file", '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="15" height="16" rx="1"/><path d="M18 8h3v10a2 2 0 0 1-2 2M7 8h7M7 12h7M7 16h4"/></svg>'],
+  direct: ["DIRECT", "A plain web download from the site itself", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>'],
+};
 const proto = (c) => (PROTO[c.protocol] ? c.protocol : "torrent");
 const KIND = { movie: "Movies", tv: "Shows", music: "Music", anime: "Anime", book: "Books", audiobook: "Books", game: "Games", rom: "Games" };
 const LANG = new Intl.DisplayNames(["en"], { type: "language" });
@@ -174,9 +178,10 @@ function main(list, st) {
     const langs = (c.languages || []).map(lang);
     const now = nowOf(st[c.id]);
     return `<li class="ix-row" data-name="${esc(c.name.toLowerCase())}" data-text="${esc((c.name + " " + c.about).toLowerCase())}" data-has="${esc(kinds.join("|"))}" data-lang="${esc(langs.join("|"))}" data-access="${access(c)}" data-proto="${proto(c)}" data-now="${now}">
-      <div class="ix-site"><b>${esc(c.name)}<span class="ix-proto" title="${PROTO[proto(c)][1]}">${PROTO[proto(c)][0]}</span></b><span title="${esc(c.about)}">${esc(c.about)}</span></div>
+      <div class="ix-site"><b>${esc(c.name)}</b><span title="${esc(c.about)}">${esc(c.about)}</span></div>
       <div class="ix-has" aria-label="${esc(kinds.join(", "))}">${ORDER.map((k) => has(c, k) ? `<span class="ix-k" title="${KIND[k]}">${ICON[k]}<span>${KIND[k]}</span></span>` : `<span class="ix-k ix-no" title="No ${KIND[k].toLowerCase()}" aria-hidden="true">${ICON[k]}</span>`).join("")}</div>
       <div class="ix-lang" aria-label="${esc(langs.join(", ") || "Any language")}">${(c.languages || []).map((l) => `<span class="ix-lc" title="${esc(lang(l))}">${FLAG[l] ? `<img src="/flag/${FLAG[l]}.png" alt="" width="22" height="15" loading="lazy">` : ""}${esc(l.toUpperCase())}</span>`).join("") || `<span class="ix-lc">ANY</span>`}</div>
+      <div class="ix-pr" title="${PROTO[proto(c)][0]}: ${PROTO[proto(c)][1]}"><span class="ix-ac">${PROTO[proto(c)][2]}<span class="ix-word">${PROTO[proto(c)][0]}</span></span></div>
       <div class="ix-access" title="${ACCESS[access(c)].word}: ${ACCESS[access(c)].tip}"><span class="ix-ac">${ACCESS[access(c)].svg}<span class="ix-word">${ACCESS[access(c)].word}</span></span></div>
       <div class="ix-now">${state(st[c.id])}</div>
     </li>`;
@@ -215,13 +220,13 @@ function main(list, st) {
             ${ORDER.map((k) => `<li role="option" data-v="${KIND[k]}" aria-selected="false" tabindex="-1"><span class="ix-k">${ICON[k]}</span>${KIND[k]}</li>`).join("")}
           </ul></div></div>
         ${picker("lang", "Language", langCodes.map((l) => [lang(l), `<span class="ix-lc">${FLAG[l] ? `<img src="/flag/${FLAG[l]}.png" alt="" width="22" height="15">` : ""}${esc(l.toUpperCase())}</span>${esc(lang(l))}`]))}
-        ${picker("proto", "Protocol", Object.keys(PROTO).map((k) => [k, `<span class="ix-proto">${PROTO[k][0]}</span>`, PROTO[k][1]]))}
+        ${picker("proto", "Protocol", Object.keys(PROTO).map((k) => [k, `<span class="ix-ac">${PROTO[k][2]}<span>${PROTO[k][0]}</span></span>`, PROTO[k][1]]))}
         ${picker("access", "Access", ["open", "signup", "private"].map((k) => [k, `<span class="ix-ac">${ACCESS[k].svg}<span>${ACCESS[k].word}</span></span>`, ACCESS[k].tip]))}
         ${picker("now", "Status", ["up", "limited", "down", "unknown"].map((k) => [k, `<span class="pixel ix-st ix-${k}">${NOW[k][0]}</span>`, NOW[k][1]]))}
       </form>
       <p class="ix-count" aria-live="polite"></p>
       <ul class="ix-list">
-        <li class="ix-row ix-head"><button type="button" data-sort="name" aria-sort="ascending">Site</button><button type="button" data-sort="has">Has</button><button type="button" data-sort="lang">Languages</button><button type="button" data-sort="access">Access</button><button type="button" data-sort="now">Status</button></li>
+        <li class="ix-row ix-head"><button type="button" data-sort="name" aria-sort="ascending">Site</button><button type="button" data-sort="has">Has</button><button type="button" data-sort="lang">Languages</button><button type="button" data-sort="proto">Protocol</button><button type="button" data-sort="access">Access</button><button type="button" data-sort="now">Status</button></li>
         ${items || "<li class=\"ix-row\">The list is not published yet.</li>"}
       </ul>
       ${SCRIPT}
@@ -287,7 +292,7 @@ const STYLE = `<style>
   .ix-note { color: var(--muted, inherit); max-width: 70ch; margin: 12px 0 24px; }
   .ix-note a { color: inherit; }
   .ix-list { list-style: none; margin: 0 0 24px; padding: 0; border: 1px solid var(--ink); background: var(--paper-2, var(--paper)); box-shadow: 3px 3px 0 var(--shadow, var(--ink)); }
-  .ix-row { display: grid; grid-template-columns: minmax(0, 1fr) 106px 120px 63px 60px; gap: 16px; align-items: baseline; padding: 10px 20px; border-top: 1px solid var(--line); }
+  .ix-row { display: grid; grid-template-columns: minmax(0, 1fr) 106px 120px 86px 63px 60px; gap: 16px; align-items: baseline; padding: 10px 20px; border-top: 1px solid var(--line); }
   .ix-row:first-child { border-top: 0; }
   .ix-head { font: 400 12px/1 var(--pixel); text-transform: uppercase; letter-spacing: var(--pixel-tracking); word-spacing: var(--pixel-word-spacing); color: var(--muted, inherit); padding-block: 14px; }
   .ix-head button { all: unset; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
@@ -336,23 +341,21 @@ const STYLE = `<style>
   .ix-row:not(.ix-head) .ix-st::before { width: 12px; height: 12px; margin: 0; }
   .ix-row:not(.ix-head) .ix-ac svg { width: 18px; height: 18px; }
   @media (min-width: 761px) {
-    .ix-row .ix-access, .ix-row .ix-now { display: flex; justify-content: center; align-self: center; }
-    .ix-head [data-sort="access"], .ix-head [data-sort="now"] { justify-self: center; }
+    .ix-row .ix-pr, .ix-row .ix-access, .ix-row .ix-now { display: flex; justify-content: center; align-self: center; }
+    .ix-head [data-sort="proto"], .ix-head [data-sort="access"], .ix-head [data-sort="now"] { justify-self: center; }
   }
-  .ix-proto { display: inline-block; vertical-align: middle; margin-left: 8px; padding: 3px 5px 2px; border: 1px solid currentColor; font: 400 10px/1 var(--pixel); letter-spacing: var(--pixel-tracking); opacity: .7; position: relative; top: -2px; }
-  .ix-site b .ix-proto { display: inline-block; width: auto; max-width: none; margin-top: 0; font-size: 10px; line-height: 1; color: inherit; white-space: nowrap; overflow: visible; }
-  .ix-pick__list .ix-proto, .ix-pick__val .ix-proto { margin-left: 0; top: 0; }
   .ix-limited::before { background: #e0a91b; }
   .ix-unknown::before { background: #b7b0a2; }
   @media (max-width: 760px) {
     .ix-filters { grid-template-columns: 1fr 1fr; }
     .ix-filters label:first-child { grid-column: 1 / -1; }
     .ix-head { display: flex; flex-wrap: wrap; gap: 8px 16px; }
-    .ix-row { grid-template-columns: 1fr auto; gap: 6px 12px; padding: 14px 16px; }
+    .ix-row { grid-template-columns: 1fr auto auto; gap: 6px 12px; padding: 14px 16px; }
+    .ix-pr { grid-column: 2; grid-row: 2; }
     .ix-site { grid-column: 1 / -1; }
     .ix-has, .ix-lang { grid-column: 1; font-size: 14px; }
-    .ix-access { grid-column: 2; grid-row: 2; text-align: right; font-size: 14px; }
-    .ix-now { grid-column: 2; grid-row: 3; text-align: right; }
+    .ix-access { grid-column: 3; grid-row: 2; text-align: right; font-size: 14px; }
+    .ix-now { grid-column: 2 / -1; grid-row: 3; text-align: right; }
   }
   @media (max-width: 700px) {
     .ix-stage { padding-bottom: 24px; }
