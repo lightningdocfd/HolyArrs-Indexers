@@ -263,11 +263,13 @@ const SCRIPT = `<script>
     count.textContent = shown === rows.length ? rows.length + " sites" : shown + " of " + rows.length + " sites";
   }
   // Each dropdown field is exactly as wide as its open menu.
-  for (const pick of document.querySelectorAll(".ix-pick")) {
+  const fit = () => { for (const pick of document.querySelectorAll(".ix-pick")) {
     const m = pick.querySelector("ul"); m.style.cssText = "visibility:hidden;width:max-content;min-width:0"; m.hidden = false;
     pick.closest(".ix-field").style.setProperty("--w", Math.ceil(m.getBoundingClientRect().width) + 1 + "px");
     m.hidden = true; m.style.cssText = "";
-  }
+  } };
+  // Measure again once the pixel font has loaded; the fallback font is wider.
+  fit(); document.fonts && document.fonts.ready.then(fit);
   f.addEventListener("input", apply);
   for (const pick of document.querySelectorAll(".ix-pick")) {
     const btn = pick.querySelector("button"), menu = pick.querySelector("ul"), val = pick.querySelector("input");
