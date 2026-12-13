@@ -1,0 +1,61 @@
+(() => {
+  const v = new URLSearchParams(location.search).get("v");
+  const f = document.querySelector(".ix-filters");
+  const NAMES = { has: "Category", lang: "Language", proto: "Protocol", access: "Access", now: "Status" };
+  const pick = (n) => f.querySelector(`input[name=${n}]`).closest(".ix-pick");
+  const opts = (n) => [...pick(n).querySelectorAll("li")];
+  const get = (n) => f[n].value;
+  const label = (n) => opts(n).find((li) => li.dataset.v === get(n)).innerHTML;
+  const set = (n, val) => { opts(n).find((li) => li.dataset.v === val).click(); render(); };
+  let menu;
+  const close = () => { if (menu) menu.remove(); menu = null; };
+  function popup(at, items, onPick) {
+    close();
+    menu = document.createElement("ul"); menu.className = "pvm";
+    for (const [html, fn] of items) { const li = document.createElement("li"); li.innerHTML = html; li.tabIndex = 0; li.onclick = (e) => { e.stopPropagation(); close(); fn(); }; menu.append(li); }
+    const r = at.getBoundingClientRect();
+    menu.style.left = Math.min(r.left + scrollX, innerWidth - 240) + "px"; menu.style.top = r.bottom + scrollY + 4 + "px";
+    document.body.append(menu); menu.firstChild.focus();
+  }
+  document.addEventListener("click", (e) => { if (menu && !menu.contains(e.target)) close(); });
+  let render = () => {};
+  if (v === "4") {
+    f.classList.add("pv4");
+    const row = document.createElement("div"); row.className = "ix-field pv4-chips";
+    row.innerHTML = `<span>Category</span><div class="pvc"></div>`;
+    pick("has").closest(".ix-field").replaceWith(row); row.append(pick("has")); pick("has").hidden = true;
+    render = () => {
+      row.querySelector(".pvc").innerHTML = opts("has").filter((li) => li.dataset.v).map((li) => `<button type="button" class="pvchip" aria-pressed="${get("has") === li.dataset.v}" data-v="${li.dataset.v}">${li.innerHTML}</button>`).join("");
+    };
+    row.addEventListener("click", (e) => { const b = e.target.closest(".pvchip"); if (b) set("has", get("has") === b.dataset.v ? "" : b.dataset.v); });
+  }
+  if (v === "7") {
+    document.body.classList.add("pv7");
+    f.classList.add("pvhide");
+    const map = { has: "has", lang: "lang", proto: "proto", access: "access", now: "now" };
+    render = () => {
+      for (const [sort, n] of Object.entries(map)) {
+        const b = document.querySelector(`.ix-head [data-sort=${sort}]`);
+        let t = b.querySelector(".pvt");
+        if (!t) { t = document.createElement("span"); t.className = "pvt"; t.setAttribute("role", "button"); t.tabIndex = 0; t.title = "Filter " + NAMES[n]; b.append(t);
+          t.addEventListener("click", (e) => { e.stopPropagation(); popup(t, opts(n).map((li) => [li.innerHTML, () => set(n, li.dataset.v)])); }); }
+        t.textContent = get(n) ? "●" : "▾"; t.classList.toggle("on", !!get(n));
+      }
+    };
+  }
+  if (v === "8") {
+    f.classList.add("pvhide");
+    const bar = document.createElement("div"); bar.className = "pv8";
+    f.querySelector("label").after(bar);
+    render = () => {
+      bar.innerHTML = Object.keys(NAMES).filter(get).map((n) => `<button type="button" class="pvtag" data-n="${n}"><b>${NAMES[n]}:</b> ${label(n)} <span aria-label="Remove">✕</span></button>`).join("") +
+        `<button type="button" class="pvadd">+ Filter</button>`;
+    };
+    bar.addEventListener("click", (e) => {
+      const t = e.target.closest(".pvtag"); if (t) return set(t.dataset.n, "");
+      const a = e.target.closest(".pvadd");
+      if (a) { e.stopPropagation(); popup(a, Object.keys(NAMES).filter((n) => !get(n)).map((n) => [NAMES[n] + " ›", () => setTimeout(() => popup(a, opts(n).filter((li) => li.dataset.v).map((li) => [li.innerHTML, () => set(n, li.dataset.v)])))])); }
+    });
+  }
+  render();
+})();

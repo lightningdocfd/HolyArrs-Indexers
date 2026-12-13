@@ -1,6 +1,8 @@
 // Sites written into the app itself rather than as cards; listed so the page shows every site HolyArrs searches.
 import BUILTIN from "./builtin.json";
 import PREVIEW from "./preview-filters.html";
+import PV_CSS from "./preview-live.html";
+import PV_JS from "./preview-live.txt";
 // indexers.holyarrs.com: the list of sites HolyArrs can search, whether each
 // one answers right now, and the signed card list the app downloads.
 // The signed file is served as published on the repo's "published" branch;
@@ -54,7 +56,13 @@ export default {
         return page(await cards(), await status(env));
       case "/preview/filters": {
         // Temporary preview of filter-bar layouts; not linked, not indexed.
-        const res = new HTMLRewriter().on("form.ix-filters", { element(e) { e.before(PREVIEW, { html: true }); } }).transform(await page(await cards(), await status(env)));
+        const v = url.searchParams.get("v") || "";
+        const nav = `<nav class="pvnav">Preview: ${[["", "10 mockups"], ["4", "4 · Category chips"], ["7", "7 · Filters in headers"], ["8", "8 · Filter tags"]].map(([k, t]) => `<a href="?v=${k}"${k === v ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</nav>`;
+        const live = ["4", "7", "8"].includes(v);
+        const res = new HTMLRewriter()
+          .on("form.ix-filters", { element(e) { e.before(PV_CSS + nav + (live ? "" : PREVIEW), { html: true }); } })
+          .on("body", { element(e) { if (live) e.append(`<script>${PV_JS}</script>`, { html: true }); } })
+          .transform(await page(await cards(), await status(env)));
         const h = new Headers(res.headers); h.set("x-robots-tag", "noindex"); h.set("cache-control", "no-store");
         return new Response(res.body, { status: res.status, headers: h });
       }
