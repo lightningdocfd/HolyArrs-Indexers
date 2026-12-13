@@ -11,16 +11,18 @@ const REQUEST = `https://github.com/${REPO}/issues/new?template=request-a-site.y
 const REPORT = `https://github.com/${REPO}/issues/new?template=report-a-site.yml`;
 const CONTACT = "support@holyarrs.com";
 const SITE = "https://holyarrs.com";
-const HOME = "https://indexers.holyarrs.com/";
+// The page lives at holyarrs.com/add-ons/indexers/; indexers.holyarrs.com redirects there.
+const BASE = "/add-ons/indexers";
+const HOME = `${SITE}${BASE}/`;
 // The share cover follows holyarrs.com's seasonal covers; swap the file with the season.
 const COVER = "xmas-indexers-1200x630.jpg";
 const COVER_SRC = `https://raw.githubusercontent.com/${REPO}/main/site/img/${COVER}`;
 // The shell (header, footer, styles) comes from the plugins page, the closest page in kind.
-const SHELL = `${SITE}/plugins/`;
+const SHELL = `${SITE}/add-ons/plugins/`;
 
 function langBoxes(ls) {
   if (!ls.length) return `<span class="ix-lc">ANY</span>`;
-  const box = (l) => `<span class="ix-lc" data-tip="${esc(lang(l))}">${FLAG[l] ? `<img src="/flag/${FLAG[l]}.png" alt="" width="22" height="15" loading="lazy">` : ""}${esc(l.toUpperCase())}</span>`;
+  const box = (l) => `<span class="ix-lc" data-tip="${esc(lang(l))}">${FLAG[l] ? `<img src="${BASE}/flag/${FLAG[l]}.png" alt="" width="22" height="15" loading="lazy">` : ""}${esc(l.toUpperCase())}</span>`;
   if (ls.length <= 2) return ls.map(box).join("");
   return box(ls[0]) + `<span class="ix-lc ix-more" data-tip="${esc(ls.slice(1).map(lang).join(", "))}">+${ls.length - 1}</span>`;
 }
@@ -29,6 +31,9 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (req.method !== "GET" && req.method !== "HEAD") return new Response("Not allowed", { status: 405 });
+    if (url.pathname === BASE) return Response.redirect(HOME, 301);
+    // Same answers with or without the /add-ons/indexers prefix.
+    if (url.pathname.startsWith(BASE + "/")) url.pathname = url.pathname.slice(BASE.length);
     switch (url.pathname) {
       case "/cards.signed.json": {
         const r = await fetch(LIST, { cf: { cacheTtl: 300, cacheEverything: true } });
@@ -225,7 +230,7 @@ function main(list, st) {
             <li role="option" data-v="" aria-selected="true" tabindex="-1">All</li>
             ${ORDER.map((k) => `<li role="option" data-v="${KIND[k]}" aria-selected="false" tabindex="-1"><span class="ix-k">${ICON[k]}</span>${KIND[k]}</li>`).join("")}
           </ul></div></div>
-        ${picker("lang", "Language", langCodes.map((l) => [lang(l), `<span class="ix-lc">${FLAG[l] ? `<img src="/flag/${FLAG[l]}.png" alt="" width="22" height="15">` : ""}${esc(l.toUpperCase())}</span>${esc(lang(l))}`]))}
+        ${picker("lang", "Language", langCodes.map((l) => [lang(l), `<span class="ix-lc">${FLAG[l] ? `<img src="${BASE}/flag/${FLAG[l]}.png" alt="" width="22" height="15">` : ""}${esc(l.toUpperCase())}</span>${esc(lang(l))}`]))}
         ${picker("proto", "Protocol", Object.keys(PROTO).map((k) => [k, `<span class="ix-ac">${PROTO[k][2]}<span>${PROTO[k][0]}</span></span>`, PROTO[k][1]]))}
         ${picker("access", "Access", ["open", "signup", "private"].map((k) => [k, `<span class="ix-ac">${ACCESS[k].svg}<span>${ACCESS[k].word}</span></span>`, ACCESS[k].tip]))}
         ${picker("now", "Status", ["up", "limited", "down", "unknown"].map((k) => [k, `<span class="pixel ix-st ix-${k}">${NOW[k][0]}</span>`, NOW[k][1]]))}
@@ -428,7 +433,7 @@ async function page(list, st) {
     .on("title", { element(el) { el.setInnerContent(TITLE); } })
     .on('meta[name="description"], meta[property="og:description"]', { element(el) { el.setAttribute("content", DESC); } })
     .on('meta[property="og:title"]', { element(el) { el.setAttribute("content", TITLE); } })
-    .on('meta[property="og:url"], link[rel="canonical"]', { element(el) { el.setAttribute(el.tagName === "link" ? "href" : "content", "https://indexers.holyarrs.com/"); } })
+    .on('meta[property="og:url"], link[rel="canonical"]', { element(el) { el.setAttribute(el.tagName === "link" ? "href" : "content", HOME); } })
     .on('script[type="application/ld+json"], script[src*="holydash"], script[src*="cloudflareinsights"]', { element(el) { el.remove(); } })
     .on('meta[property="og:image"], meta[name="twitter:image"], meta[name="twitter:title"], meta[name="twitter:description"], meta[property^="og:image:"], link[rel="alternate"]', { element(el) { el.remove(); } })
     .on("head", { element(el) { el.append(STYLE + seo(list), { html: true }); } })

@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: site-deploy
-      url: https://indexers.holyarrs.com
+      url: https://holyarrs.com/add-ons/indexers/
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Deploy the Worker
@@ -37,9 +37,9 @@ jobs:
       - name: Check the site answers
         run: |
           for i in 1 2 3 4 5; do
-            code=$(curl -s -o /dev/null -w "%{http_code}" "https://indexers.holyarrs.com/?deploy=$GITHUB_SHA")
+            code=$(curl -s -o /dev/null -w "%{http_code}" "https://holyarrs.com/add-ons/indexers/?deploy=$GITHUB_SHA")
             [ "$code" = "200" ] && exit 0
             sleep 10
           done
-          echo "::error::indexers.holyarrs.com did not answer 200 after deploy (last: $code)"
+          echo "::error::holyarrs.com/add-ons/indexers/ did not answer 200 after deploy (last: $code)"
           exit 1

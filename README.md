@@ -23,7 +23,7 @@
 </p>
 
 > [!NOTE]
-> HolyArrs checks this list once a day. A card merged here reaches every install within a day, with no app update. The full list, with which sites answer right now, is on [indexers.holyarrs.com](https://indexers.holyarrs.com).
+> HolyArrs checks this list once a day. A card merged here reaches every install within a day, with no app update. The full list, with which sites answer right now, is on [indexers.holyarrs.com](https://holyarrs.com/add-ons/indexers/).
 
 <a id="sites"></a>
 ## 🗂️ Sites
