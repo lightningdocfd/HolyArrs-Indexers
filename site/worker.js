@@ -216,7 +216,6 @@ function main(list, st) {
     </section>
     <section class="tv-sec" id="list">
       <h2>Sites you can search</h2>
-      <p class="ix-note">Last check${ago}: ${up} up${lim ? `, ${lim} limited` : ""}, ${list.filter((c) => nowOf(st[c.id]) === "down").length} down, out of ${list.length} sites. We check each site's front page every 6 hours.</p>
       <form class="ix-filters" role="search" onsubmit="return false">
         <label><span>Search</span><input type="search" name="q" placeholder="A site name or &quot;anime&quot;" autocomplete="off"></label>
         <div class="ix-field"><span id="ix-has-l">Category</span><div class="ix-pick">
