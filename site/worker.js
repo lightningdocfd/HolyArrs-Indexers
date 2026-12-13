@@ -111,11 +111,14 @@ const FLAG = { en: "us", ja: "jp", zh: "cn", ko: "kr", es: "es", pt: "pt", fr: "
 // One access column answers two questions: who can join, and whether you sign in.
 // A private site always needs an account, so only three states exist.
 const ACCESS = {
-  open: { word: "OPEN", tip: "Public, no account needed", svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>' },
+  open: { word: "OPEN", tip: "Public, no account needed", svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>' },
   signup: { word: "SIGN-UP", tip: "Public, free account needed", svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>' },
-  private: { word: "PRIVATE", tip: "Private, invite only", svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>' },
+  private: { word: "PRIVATE", tip: "Private, invite only", svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11V7a4 4 0 0 1 8 0v4"/><rect x="5" y="11" width="14" height="10" rx="1" fill="currentColor"/></svg>' },
 };
 const access = (c) => (c.private ? "private" : c.sign_in && c.sign_in.type && c.sign_in.type !== "none" ? "signup" : "open");
+// How the file reaches you. Cards are torrent sites unless they say otherwise.
+const PROTO = { torrent: ["TORRENT", "Downloaded from other people through a torrent client"], usenet: ["USENET", "Downloaded from a news server; the site gives an NZB file"], direct: ["DIRECT", "A plain web download from the site itself"] };
+const proto = (c) => (PROTO[c.protocol] ? c.protocol : "torrent");
 const KIND = { movie: "Movies", tv: "Shows", music: "Music", anime: "Anime", book: "Books", audiobook: "Books", game: "Games", rom: "Games" };
 const LANG = new Intl.DisplayNames(["en"], { type: "language" });
 const lang = (l) => { try { return LANG.of(l); } catch { return l; } };
@@ -170,8 +173,8 @@ function main(list, st) {
     const kinds = [...new Set((c.kinds || []).map((k) => KIND[k] || k))];
     const langs = (c.languages || []).map(lang);
     const now = nowOf(st[c.id]);
-    return `<li class="ix-row" data-name="${esc(c.name.toLowerCase())}" data-text="${esc((c.name + " " + c.about).toLowerCase())}" data-has="${esc(kinds.join("|"))}" data-lang="${esc(langs.join("|"))}" data-access="${access(c)}" data-now="${now}">
-      <div class="ix-site"><b>${esc(c.name)}</b><span title="${esc(c.about)}">${esc(c.about)}</span></div>
+    return `<li class="ix-row" data-name="${esc(c.name.toLowerCase())}" data-text="${esc((c.name + " " + c.about).toLowerCase())}" data-has="${esc(kinds.join("|"))}" data-lang="${esc(langs.join("|"))}" data-access="${access(c)}" data-proto="${proto(c)}" data-now="${now}">
+      <div class="ix-site"><b>${esc(c.name)}<span class="ix-proto" title="${PROTO[proto(c)][1]}">${PROTO[proto(c)][0]}</span></b><span title="${esc(c.about)}">${esc(c.about)}</span></div>
       <div class="ix-has" aria-label="${esc(kinds.join(", "))}">${ORDER.map((k) => has(c, k) ? `<span class="ix-k" title="${KIND[k]}">${ICON[k]}<span>${KIND[k]}</span></span>` : `<span class="ix-k ix-no" title="No ${KIND[k].toLowerCase()}" aria-hidden="true">${ICON[k]}</span>`).join("")}</div>
       <div class="ix-lang" aria-label="${esc(langs.join(", ") || "Any language")}">${(c.languages || []).map((l) => `<span class="ix-lc" title="${esc(lang(l))}">${FLAG[l] ? `<img src="/flag/${FLAG[l]}.png" alt="" width="22" height="15" loading="lazy">` : ""}${esc(l.toUpperCase())}</span>`).join("") || `<span class="ix-lc">ANY</span>`}</div>
       <div class="ix-access" title="${ACCESS[access(c)].word}: ${ACCESS[access(c)].tip}"><span class="ix-ac">${ACCESS[access(c)].svg}<span class="ix-word">${ACCESS[access(c)].word}</span></span></div>
@@ -212,6 +215,7 @@ function main(list, st) {
             ${ORDER.map((k) => `<li role="option" data-v="${KIND[k]}" aria-selected="false" tabindex="-1"><span class="ix-k">${ICON[k]}</span>${KIND[k]}</li>`).join("")}
           </ul></div></div>
         ${picker("lang", "Language", langCodes.map((l) => [lang(l), `<span class="ix-lc">${FLAG[l] ? `<img src="/flag/${FLAG[l]}.png" alt="" width="22" height="15">` : ""}${esc(l.toUpperCase())}</span>${esc(lang(l))}`]))}
+        ${picker("proto", "Protocol", Object.keys(PROTO).map((k) => [k, `<span class="ix-proto">${PROTO[k][0]}</span>`, PROTO[k][1]]))}
         ${picker("access", "Access", ["open", "signup", "private"].map((k) => [k, `<span class="ix-ac">${ACCESS[k].svg}<span>${ACCESS[k].word}</span></span>`, ACCESS[k].tip]))}
         ${picker("now", "Status", ["up", "limited", "down", "unknown"].map((k) => [k, `<span class="pixel ix-st ix-${k}">${NOW[k][0]}</span>`, NOW[k][1]]))}
       </form>
@@ -238,7 +242,7 @@ const SCRIPT = `<script>
     for (const r of rows) {
       const d = r.dataset;
       const ok = (!q || d.text.includes(q)) && (!f.has.value || d.has.split("|").includes(f.has.value)) &&
-        (!f.lang.value || d.lang.split("|").includes(f.lang.value)) && (!f.access.value || d.access === f.access.value) &&
+        (!f.lang.value || d.lang.split("|").includes(f.lang.value)) && (!f.access.value || d.access === f.access.value) && (!f.proto.value || d.proto === f.proto.value) &&
         (!f.now.value || d.now === f.now.value);
       r.hidden = !ok; shown += ok;
     }
@@ -291,7 +295,7 @@ const STYLE = `<style>
   .ix-head button::after { content: "\\2195"; opacity: .35; }
   .ix-head button[aria-sort="ascending"]::after { content: "\\2191"; opacity: 1; }
   .ix-head button[aria-sort="descending"]::after { content: "\\2193"; opacity: 1; }
-  .ix-filters { display: grid; grid-template-columns: 2fr repeat(4, 1fr); gap: 12px; margin: 0 0 12px; }
+  .ix-filters { display: grid; grid-template-columns: 2fr repeat(5, 1fr); gap: 12px; margin: 0 0 12px; }
   .ix-filters label, .ix-field { display: grid; gap: 6px; }
   .ix-pick { position: relative; }
   .ix-pick__btn { all: unset; box-sizing: border-box; width: 100%; min-height: 44px; padding: 10px 36px 10px 12px; border: 1px solid var(--ink); background: var(--paper-2, var(--paper)); color: var(--ink); font: 400 15px/1.2 var(--sans); cursor: pointer; position: relative; }
@@ -335,6 +339,9 @@ const STYLE = `<style>
     .ix-row .ix-access, .ix-row .ix-now { display: flex; justify-content: center; align-self: center; }
     .ix-head [data-sort="access"], .ix-head [data-sort="now"] { justify-self: center; }
   }
+  .ix-proto { display: inline-block; vertical-align: middle; margin-left: 8px; padding: 3px 5px 2px; border: 1px solid currentColor; font: 400 10px/1 var(--pixel); letter-spacing: var(--pixel-tracking); opacity: .7; position: relative; top: -2px; }
+  .ix-site b .ix-proto { display: inline-block; width: auto; max-width: none; margin-top: 0; font-size: 10px; line-height: 1; color: inherit; white-space: nowrap; overflow: visible; }
+  .ix-pick__list .ix-proto, .ix-pick__val .ix-proto { margin-left: 0; top: 0; }
   .ix-limited::before { background: #e0a91b; }
   .ix-unknown::before { background: #b7b0a2; }
   @media (max-width: 760px) {
