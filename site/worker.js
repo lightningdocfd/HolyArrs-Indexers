@@ -32,6 +32,10 @@ export default {
         const r = await fetch(COVER_SRC, { cf: { cacheTtl: 86400, cacheEverything: true } });
         return new Response(r.body, { status: r.status, headers: { "content-type": "image/jpeg", "cache-control": "public, max-age=86400" } });
       }
+      case (url.pathname.match(/^\/flag\/[a-z]{2}\.png$/) || {}).input: {
+        const r = await fetch(`https://flagcdn.com/w80/${url.pathname.slice(6)}`, { cf: { cacheTtl: 604800, cacheEverything: true } });
+        return new Response(r.body, { status: r.status, headers: { "content-type": "image/png", "cache-control": "public, max-age=604800" } });
+      }
       case "/robots.txt":
         return new Response(`User-agent: *\nAllow: /\nSitemap: ${HOME}sitemap.xml\n`, { headers: { "content-type": "text/plain" } });
       case "/sitemap.xml":
@@ -97,6 +101,10 @@ const ICON = {
 const ORDER = ["movie", "tv", "music", "book", "game"];
 const SAME = { audiobook: "book", rom: "game" };
 const has = (c, k) => (c.kinds || []).some((x) => (SAME[x] || x) === k);
+// A flag sits faded behind each language code. A language is not a country,
+// so the flag is only a hint; the code and its name carry the meaning.
+const FLAG = { en: "gb", ja: "jp", zh: "cn", ko: "kr", es: "es", pt: "pt", fr: "fr", de: "de", it: "it", ru: "ru", uk: "ua",
+  pl: "pl", nl: "nl", sv: "se", tr: "tr", ar: "sa", hi: "in", th: "th", vi: "vn", id: "id", he: "il", el: "gr", cs: "cz", hu: "hu" };
 const KIND = { movie: "Movies", tv: "Shows", music: "Music", anime: "Anime", book: "Books", audiobook: "Books", game: "Games", rom: "Games" };
 const LANG = new Intl.DisplayNames(["en"], { type: "language" });
 const lang = (l) => { try { return LANG.of(l); } catch { return l; } };
@@ -118,7 +126,7 @@ function main(list, st) {
     return `<li class="ix-row" data-name="${esc(c.name.toLowerCase())}" data-text="${esc((c.name + " " + c.about).toLowerCase())}" data-has="${esc(kinds.join("|"))}" data-lang="${esc(langs.join("|"))}" data-access="${c.private ? "Private" : "Public"}" data-now="${now}">
       <div class="ix-site"><b>${esc(c.name)}</b><span title="${esc(c.about)}">${esc(c.about)}</span></div>
       <div class="ix-has" aria-label="${esc(kinds.join(", "))}">${ORDER.map((k) => has(c, k) ? `<span class="ix-k" title="${KIND[k]}">${ICON[k]}<span>${KIND[k]}</span></span>` : `<span class="ix-k ix-no" title="No ${KIND[k].toLowerCase()}" aria-hidden="true">${ICON[k]}</span>`).join("")}</div>
-      <div class="ix-lang">${esc(langs.join(", ") || "Any")}</div>
+      <div class="ix-lang" aria-label="${esc(langs.join(", ") || "Any language")}">${(c.languages || []).map((l) => `<span class="ix-lc" title="${esc(lang(l))}"${FLAG[l] ? ` style="--f:url(/flag/${FLAG[l]}.png)"` : ""}>${esc(l.toUpperCase())}</span>`).join("") || `<span class="ix-lc">ANY</span>`}</div>
       <div class="ix-access">${c.private ? "Private" : "Public"}</div>
       <div class="ix-now">${state(st[c.id])}</div>
     </li>`;
@@ -253,6 +261,9 @@ const STYLE = `<style>
   .ix-k > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .ix-k svg { width: 18px; height: 18px; }
   .ix-k.ix-no { opacity: .2; }
+  .ix-lang { display: flex; flex-wrap: nowrap; gap: 6px; }
+  .ix-lc { position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; min-width: 38px; height: 26px; padding: 0 6px; border: 1px solid var(--ink); font: 400 13px/1 var(--pixel); letter-spacing: var(--pixel-tracking); isolation: isolate; }
+  .ix-lc::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--f, none) center / cover no-repeat; opacity: .28; }
   .ix-st { font: 400 12px/1 var(--pixel); text-transform: uppercase; letter-spacing: var(--pixel-tracking); word-spacing: var(--pixel-word-spacing); white-space: nowrap; }
   .ix-st::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; background: currentColor; }
   .ix-up::before { background: #2fbf71; }
