@@ -1,8 +1,5 @@
 // Sites written into the app itself rather than as cards; listed so the page shows every site HolyArrs searches.
 import BUILTIN from "./builtin.json";
-import PREVIEW from "./preview-filters.html";
-import PV_CSS from "./preview-live.html";
-import PV_JS from "./preview-live.txt";
 // indexers.holyarrs.com: the list of sites HolyArrs can search, whether each
 // one answers right now, and the signed card list the app downloads.
 // The signed file is served as published on the repo's "published" branch;
@@ -54,18 +51,6 @@ export default {
         return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${HOME}</loc><changefreq>daily</changefreq></url></urlset>\n`, { headers: { "content-type": "application/xml" } });
       case "/":
         return page(await cards(), await status(env));
-      case "/preview/filters": {
-        // Temporary preview of filter-bar layouts; not linked, not indexed.
-        const v = url.searchParams.get("v") || "";
-        const nav = `<nav class="pvnav">Preview: ${[["", "10 mockups"], ["4", "4 · Category chips"], ["7", "7 · Filters in headers"], ["8", "8 · Filter tags"]].map(([k, t]) => `<a href="?v=${k}"${k === v ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</nav>`;
-        const live = ["4", "7", "8"].includes(v);
-        const res = new HTMLRewriter()
-          .on("form.ix-filters", { element(e) { e.before(PV_CSS + nav + (live ? "" : PREVIEW), { html: true }); } })
-          .on("body", { element(e) { if (live) e.append(`<script>${PV_JS}</script>`, { html: true }); } })
-          .transform(await page(await cards(), await status(env)));
-        const h = new Headers(res.headers); h.set("x-robots-tag", "noindex"); h.set("cache-control", "no-store");
-        return new Response(res.body, { status: res.status, headers: h });
-      }
       default:
         // The page borrows holyarrs.com's styles, fonts, pictures and scripts.
         if (/\.(css|js|woff2?|svg|png|webp|jpe?g|ico)$/.test(url.pathname)) {
@@ -277,6 +262,12 @@ const SCRIPT = `<script>
     rows.sort((a, b) => (val(a) > val(b) ? 1 : val(a) < val(b) ? -1 : a.dataset.name.localeCompare(b.dataset.name)) * dir).forEach((r) => list.append(r));
     count.textContent = shown === rows.length ? rows.length + " sites" : shown + " of " + rows.length + " sites";
   }
+  // Each dropdown field is exactly as wide as its open menu.
+  for (const pick of document.querySelectorAll(".ix-pick")) {
+    const m = pick.querySelector("ul"); m.style.cssText = "visibility:hidden;width:max-content;min-width:0"; m.hidden = false;
+    pick.closest(".ix-field").style.setProperty("--w", m.offsetWidth + "px");
+    m.hidden = true; m.style.cssText = "";
+  }
   f.addEventListener("input", apply);
   for (const pick of document.querySelectorAll(".ix-pick")) {
     const btn = pick.querySelector("button"), menu = pick.querySelector("ul"), val = pick.querySelector("input");
@@ -324,7 +315,8 @@ const STYLE = `<style>
   .ix-head [data-sort="proto"]::after, .ix-head [data-sort="access"]::after, .ix-head [data-sort="now"]::after { position: absolute; left: 100%; margin-left: 2px; font-size: 10px; }
   .ix-head button[aria-sort="ascending"]::after { content: "\\2191"; opacity: 1; }
   .ix-head button[aria-sort="descending"]::after { content: "\\2193"; opacity: 1; }
-  .ix-filters { display: grid; grid-template-columns: 2fr repeat(5, 1fr); gap: 12px; margin: 0 0 12px; }
+  .ix-filters { display: grid; grid-template-columns: minmax(0, 1fr) repeat(5, auto); gap: 12px; margin: 0 0 12px; }
+  @media (min-width: 761px) { .ix-filters .ix-field { width: var(--w, 140px); } }
   .ix-filters label, .ix-field { display: grid; gap: 6px; }
   .ix-pick { position: relative; }
   .ix-pick__btn { all: unset; box-sizing: border-box; width: 100%; min-height: 44px; padding: 10px 36px 10px 12px; border: 1px solid var(--ink); background: var(--paper-2, var(--paper)); color: var(--ink); font: 400 15px/1.2 var(--sans); cursor: pointer; position: relative; }
