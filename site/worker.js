@@ -86,7 +86,18 @@ async function status(env) {
 }
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
-const KIND = { movie: "Movies", tv: "Shows", music: "Music", anime: "Anime", book: "Books" };
+const ICON = {
+  movie: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg>',
+  tv: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="1"/><path d="M8 3l4 4 4-4"/></svg>',
+  book: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2z"/><path d="M4 20a2 2 0 0 0 2 2h13v-4"/></svg>',
+  game: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h12a4 4 0 0 1 4 4v1a4 4 0 0 1-7 2.6l-.6-.6H9.6l-.6.6A4 4 0 0 1 2 13v-1a4 4 0 0 1 4-4z"/><path d="M7 11v3M5.5 12.5h3M16 11.5h.01M18 13.5h.01"/></svg>',
+  music: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="17" r="3"/><circle cx="17" cy="15" r="3"/><path d="M10 17V5l10-2v12"/></svg>',
+};
+// Books covers audiobooks, and Games covers ROMs: one icon each.
+const ORDER = ["movie", "tv", "music", "book", "game"];
+const SAME = { audiobook: "book", rom: "game" };
+const has = (c, k) => (c.kinds || []).some((x) => (SAME[x] || x) === k);
+const KIND = { movie: "Movies", tv: "Shows", music: "Music", anime: "Anime", book: "Books", audiobook: "Books", game: "Games", rom: "Games" };
 const LANG = new Intl.DisplayNames(["en"], { type: "language" });
 const lang = (l) => { try { return LANG.of(l); } catch { return l; } };
 const TITLE = "Indexers · HolyArrs";
@@ -101,19 +112,19 @@ function state(st) {
 function main(list, st) {
   const up = list.filter((c) => st[c.id]?.ok).length;
   const items = list.map((c) => {
-    const kinds = (c.kinds || []).map((k) => KIND[k] || k);
+    const kinds = [...new Set((c.kinds || []).map((k) => KIND[k] || k))];
     const langs = (c.languages || []).map(lang);
     const now = !st[c.id] ? "unknown" : st[c.id].ok ? "up" : "down";
     return `<li class="ix-row" data-name="${esc(c.name.toLowerCase())}" data-text="${esc((c.name + " " + c.about).toLowerCase())}" data-has="${esc(kinds.join("|"))}" data-lang="${esc(langs.join("|"))}" data-access="${c.private ? "Private" : "Public"}" data-now="${now}">
       <div class="ix-site"><b>${esc(c.name)}</b><span title="${esc(c.about)}">${esc(c.about)}</span></div>
-      <div class="ix-has">${esc(kinds.join(" · "))}</div>
+      <div class="ix-has" aria-label="${esc(kinds.join(", "))}">${ORDER.filter((k) => has(c, k)).map((k) => `<span class="ix-k" title="${KIND[k]}">${ICON[k]}<span>${KIND[k]}</span></span>`).join("")}</div>
       <div class="ix-lang">${esc(langs.join(", ") || "Any")}</div>
       <div class="ix-access">${c.private ? "Private" : "Public"}</div>
       <div class="ix-now">${state(st[c.id])}</div>
     </li>`;
   }).join("");
   const opts = (vals) => [...new Set(vals)].sort().map((v) => `<option>${esc(v)}</option>`).join("");
-  const allKinds = list.flatMap((c) => (c.kinds || []).map((k) => KIND[k] || k));
+  const allKinds = ["Movies", "Shows", "Music", "Books", "Games", ...list.flatMap((c) => (c.kinds || []).map((k) => KIND[k] || k))];
   const allLangs = list.flatMap((c) => (c.languages || []).map(lang));
   return `
     <section class="tv-stage ix-stage">
@@ -201,6 +212,11 @@ const STYLE = `<style>
   .ix-site { min-width: 0; }
   .ix-site span { display: block; font-size: 11px; line-height: 1.3; color: var(--muted, inherit); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ix-has, .ix-lang, .ix-access { font-size: 15px; }
+  .ix-has { display: flex; flex-wrap: nowrap; gap: 10px; }
+  .ix-k { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .ix-k svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .ix-k > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ix-k svg { width: 18px; height: 18px; }
   .ix-st { font: 400 12px/1 var(--pixel); text-transform: uppercase; letter-spacing: var(--pixel-tracking); word-spacing: var(--pixel-word-spacing); white-space: nowrap; }
   .ix-st::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; background: currentColor; }
   .ix-up::before { background: #2fbf71; }
