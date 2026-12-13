@@ -326,7 +326,7 @@ const STYLE = `<style>
   .ix-pick__btn:focus-visible { outline: 2px solid var(--red, #d22f25); outline-offset: 2px; }
   .ix-pick__val, .ix-pick__list li { display: flex; align-items: center; gap: 8px; }
   .ix-pick__list { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 4px 0; list-style: none; border: 1px solid var(--ink); background: var(--paper-2, var(--paper)); box-shadow: 3px 3px 0 var(--shadow, var(--ink)); }
-  .ix-pick__list li { padding: 5px 10px; font: 400 15px/1.2 var(--sans); cursor: pointer; }
+  .ix-pick__list li { padding: 5px 3px 5px 8px; font: 400 15px/1.2 var(--sans); cursor: pointer; }
   .ix-pick__list li:hover, .ix-pick__list li:focus { background: var(--ink); color: var(--paper); outline: none; }
   .ix-pick__list li[aria-selected="true"] { font-weight: 600; }
   .ix-pick__list { min-width: max-content; right: auto; width: max(100%, max-content); }
