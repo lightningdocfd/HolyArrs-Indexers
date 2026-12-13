@@ -134,7 +134,7 @@ function main(list, st) {
     const kinds = [...new Set((c.kinds || []).map((k) => KIND[k] || k))];
     const langs = (c.languages || []).map(lang);
     const now = !st[c.id] ? "unknown" : st[c.id].ok ? "up" : "down";
-    return `<li class="ix-row" data-name="${esc(c.name.toLowerCase())}" data-text="${esc((c.name + " " + c.about).toLowerCase())}" data-has="${esc(kinds.join("|"))}" data-lang="${esc(langs.join("|"))}" data-access="${c.private ? "Private" : "Public"}" data-acct="${access(c) === "open" ? "No" : "Yes"}" data-now="${now}">
+    return `<li class="ix-row" data-name="${esc(c.name.toLowerCase())}" data-text="${esc((c.name + " " + c.about).toLowerCase())}" data-has="${esc(kinds.join("|"))}" data-lang="${esc(langs.join("|"))}" data-access="${access(c)}" data-now="${now}">
       <div class="ix-site"><b>${esc(c.name)}</b><span title="${esc(c.about)}">${esc(c.about)}</span></div>
       <div class="ix-has" aria-label="${esc(kinds.join(", "))}">${ORDER.map((k) => has(c, k) ? `<span class="ix-k" title="${KIND[k]}">${ICON[k]}<span>${KIND[k]}</span></span>` : `<span class="ix-k ix-no" title="No ${KIND[k].toLowerCase()}" aria-hidden="true">${ICON[k]}</span>`).join("")}</div>
       <div class="ix-lang" aria-label="${esc(langs.join(", ") || "Any language")}">${(c.languages || []).map((l) => `<span class="ix-lc" title="${esc(lang(l))}">${FLAG[l] ? `<img src="/flag/${FLAG[l]}.png" alt="" width="22" height="15" loading="lazy">` : ""}${esc(l.toUpperCase())}</span>`).join("") || `<span class="ix-lc">ANY</span>`}</div>
@@ -168,8 +168,7 @@ function main(list, st) {
             ${ORDER.map((k) => `<li role="option" data-v="${KIND[k]}" aria-selected="false" tabindex="-1"><span class="ix-k">${ICON[k]}</span>${KIND[k]}</li>`).join("")}
           </ul></div></div>
         <label><span>Language</span><select name="lang"><option value="">All</option>${opts(allLangs)}</select></label>
-        <label><span>Join</span><select name="access"><option value="">All</option><option>Public</option><option>Private</option></select></label>
-        <label><span>Account</span><select name="acct"><option value="">All</option><option value="No">Not needed</option><option value="Yes">Needed</option></select></label>
+        <label><span>Access</span><select name="access"><option value="">All</option><option value="open">Open, no account</option><option value="signup">Sign-up, free account</option><option value="private">Private, invite only</option></select></label>
         <label><span>Right now</span><select name="now"><option value="">All</option><option value="up">Answering</option><option value="down">Not answering</option></select></label>
       </form>
       <p class="ix-count" aria-live="polite"></p>
@@ -195,11 +194,11 @@ const SCRIPT = `<script>
     for (const r of rows) {
       const d = r.dataset;
       const ok = (!q || d.text.includes(q)) && (!f.has.value || d.has.split("|").includes(f.has.value)) &&
-        (!f.lang.value || d.lang.split("|").includes(f.lang.value)) && (!f.access.value || d.access === f.access.value) && (!f.acct.value || d.acct === f.acct.value) &&
+        (!f.lang.value || d.lang.split("|").includes(f.lang.value)) && (!f.access.value || d.access === f.access.value) &&
         (!f.now.value || d.now === f.now.value);
       r.hidden = !ok; shown += ok;
     }
-    const val = (r) => key === "now" ? order[r.dataset.now] : (r.dataset[key] || "").toLowerCase();
+    const val = (r) => key === "now" ? order[r.dataset.now] : key === "access" ? { open: 0, signup: 1, private: 2 }[r.dataset.access] : (r.dataset[key] || "").toLowerCase();
     rows.sort((a, b) => (val(a) > val(b) ? 1 : val(a) < val(b) ? -1 : a.dataset.name.localeCompare(b.dataset.name)) * dir).forEach((r) => list.append(r));
     count.textContent = shown === rows.length ? rows.length + " sites" : shown + " of " + rows.length + " sites";
   }
@@ -248,7 +247,7 @@ const STYLE = `<style>
   .ix-head button::after { content: "\\2195"; opacity: .35; }
   .ix-head button[aria-sort="ascending"]::after { content: "\\2191"; opacity: 1; }
   .ix-head button[aria-sort="descending"]::after { content: "\\2193"; opacity: 1; }
-  .ix-filters { display: grid; grid-template-columns: 2fr repeat(5, 1fr); gap: 12px; margin: 0 0 12px; }
+  .ix-filters { display: grid; grid-template-columns: 2fr repeat(4, 1fr); gap: 12px; margin: 0 0 12px; }
   .ix-filters label, .ix-field { display: grid; gap: 6px; }
   .ix-pick { position: relative; }
   .ix-pick__btn { all: unset; box-sizing: border-box; width: 100%; min-height: 44px; padding: 10px 36px 10px 12px; border: 1px solid var(--ink); background: var(--paper-2, var(--paper)); color: var(--ink); font: 400 15px/1.2 var(--sans); cursor: pointer; position: relative; }
@@ -343,3 +342,4 @@ async function page(list, st) {
     .transform(shell);
   return new Response(out.body, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" } });
 }
+
