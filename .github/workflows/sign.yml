@@ -1,0 +1,80 @@
+name: Sign card list
+
+# Signs dist/cards.json and publishes it as cards.signed.json on the
+# "published" branch, which indexers.holyarrs.com serves. HolyArrs checks the
+# file against its pinned key, so the branch and the site are only transport.
+# Nothing is published when the cards did not change.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One signing run at a time, so a slower older run cannot publish last.
+concurrency:
+  group: sign
+  cancel-in-progress: false
+
+jobs:
+  sign:
+    # Only main is signed; a hand-started run from another branch does nothing.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Settings > Environments > indexer-signing allows only main and holds the key.
+    environment:
+      name: indexer-signing
+      deployment: false
+    permissions:
+      contents: write # pushes the published branch
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - run: go run ./cmd/cardcheck
+      - run: CARDS_COUNTER="$(date +%s)" go run ./cmd/bundle
+      - name: Skip when the cards match the published list
+        id: same
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          code=$(curl -sS -o "$RUNNER_TEMP/live.json" -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github.raw" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/contents/cards.signed.json?ref=published") || code=000
+          case "$code" in
+            200) ;;
+            404) echo "nothing published yet"; echo "same=false" >> "$GITHUB_OUTPUT"; exit 0 ;;
+            *) echo "reading the published list: HTTP $code"; exit 1 ;;
+          esac
+          python3 - "$RUNNER_TEMP/live.json" dist/cards.json >> "$GITHUB_OUTPUT" <<'PY'
+          import base64, json, sys
+          live = json.loads(base64.b64decode(json.load(open(sys.argv[1]))["payload"]))
+          new = json.load(open(sys.argv[2]))
+          if new["counter"] <= live["counter"]:
+              sys.exit(f"counter {new['counter']} is not above the published {live['counter']}")
+          print("same=" + ("true" if live["cards"] == new["cards"] and live["format"] == new["format"] else "false"))
+          PY
+      - name: Sign
+        if: steps.same.outputs.same != 'true'
+        env:
+          CARDS_SIGNING_KEY: ${{ secrets.CARDS_SIGNING_KEY }}
+        run: go run ./cmd/sign
+      - name: Publish
+        if: steps.same.outputs.same != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pub="$RUNNER_TEMP/pub"
+          mkdir -p "$pub"
+          cp dist/cards.signed.json "$pub/"
+          cd "$pub"
+          git init -q -b published
+          git add cards.signed.json
+          git -c user.name=CoderLuii -c user.email=ship@coderluii.dev commit -qm "Card list from ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" published

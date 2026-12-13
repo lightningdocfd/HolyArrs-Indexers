@@ -23,7 +23,7 @@
 </p>
 
 > [!NOTE]
-> This repo is new. HolyArrs doesn't read cards from it yet: today it searches the sites below with readers built into the app.
+> HolyArrs checks this list once a day. A card merged here reaches every install within a day, with no app update. The full list, with which sites answer right now, is on [indexers.holyarrs.com](https://indexers.holyarrs.com).
 
 <a id="sites"></a>
 ## 🗂️ Sites

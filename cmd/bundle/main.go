@@ -11,15 +11,23 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
+	"strconv"
+	"strings"
+	"time"
 
 	"github.com/HolyArrs/HolyArrs-Indexers/card"
 )
 
 type bundle struct {
-	Format int               `json:"format"`
-	Cards  []json.RawMessage `json:"cards"`
+	Format int `json:"format"`
+	// Counter grows with every change to the cards: the time of the last
+	// commit under sites/. HolyArrs uses a downloaded list only when its
+	// counter is above the one it has.
+	Counter uint64            `json:"counter"`
+	Cards   []json.RawMessage `json:"cards"`
 }
 
 func main() {
@@ -34,7 +42,7 @@ func main() {
 		}
 	}
 	sort.Strings(ids)
-	out := bundle{Format: card.Version}
+	out := bundle{Format: card.Version, Counter: counter()}
 	for _, id := range ids {
 		f, err := card.OpenFolder(filepath.Join("sites", id))
 		if err == nil {
@@ -63,6 +71,29 @@ func main() {
 	sum := sha256.Sum256(buf.Bytes())
 	os.WriteFile("dist/cards.json.sha256", []byte(hex.EncodeToString(sum[:])+"  cards.json\n"), 0o644)
 	fmt.Printf("dist/cards.json: %d cards, %d KB\n", len(out.Cards), (buf.Len()+1023)>>10)
+}
+
+// counter is CARDS_COUNTER when set (the signing job sets the time it runs,
+// which no contributor controls), else the commit time of the last change
+// under sites/ for local builds. A time in the future is refused: it would
+// shut out every later list.
+func counter() uint64 {
+	v := os.Getenv("CARDS_COUNTER")
+	if v == "" {
+		b, err := exec.Command("git", "log", "-1", "--format=%ct", "--", "sites").Output()
+		if err != nil {
+			return 0
+		}
+		v = strings.TrimSpace(string(b))
+	}
+	n, err := strconv.ParseUint(v, 10, 64)
+	if err != nil {
+		die(fmt.Errorf("counter %q is not a number", v))
+	}
+	if n > uint64(time.Now().Add(time.Hour).Unix()) {
+		die(fmt.Errorf("counter %d is in the future", n))
+	}
+	return n
 }
 
 func die(err error) {

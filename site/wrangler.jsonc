@@ -1,0 +1,10 @@
+// Deploy from this folder: npx wrangler deploy
+{
+  "name": "holyarrs-indexers",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "routes": [{ "pattern": "indexers.holyarrs.com", "custom_domain": true }],
+  "triggers": { "crons": ["17 */6 * * *"] },
+  "kv_namespaces": [{ "binding": "STATUS", "id": "2b60cd6c66de4aa09a46acb2094f599d" }]
+}
