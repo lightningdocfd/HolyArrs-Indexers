@@ -219,7 +219,7 @@ function main(list, st) {
       <p class="ix-note">Last check${ago}: ${up} up${lim ? `, ${lim} limited` : ""}, ${list.filter((c) => nowOf(st[c.id]) === "down").length} down, out of ${list.length} sites. We check each site's front page every 6 hours.</p>
       <form class="ix-filters" role="search" onsubmit="return false">
         <label><span>Search</span><input type="search" name="q" placeholder="Name or what it has" autocomplete="off"></label>
-        <div class="ix-field"><span id="ix-has-l">Has</span><div class="ix-pick">
+        <div class="ix-field"><span id="ix-has-l">Category</span><div class="ix-pick">
           <input type="hidden" name="has" value="">
           <button type="button" class="ix-pick__btn" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="ix-has-l"><span class="ix-pick__val">All</span></button>
           <ul class="ix-pick__list" role="listbox" aria-labelledby="ix-has-l" hidden>
@@ -233,7 +233,7 @@ function main(list, st) {
       </form>
       <p class="ix-count" aria-live="polite"></p>
       <ul class="ix-list">
-        <li class="ix-row ix-head"><button type="button" data-sort="name" aria-sort="ascending">Site</button><button type="button" data-sort="has">Has</button><button type="button" data-sort="lang">Languages</button><button type="button" data-sort="proto">Protocol</button><button type="button" data-sort="access">Access</button><button type="button" data-sort="now">Status</button></li>
+        <li class="ix-row ix-head"><button type="button" data-sort="name" aria-sort="ascending">Site</button><button type="button" data-sort="has">Category</button><button type="button" data-sort="lang">Languages</button><button type="button" data-sort="proto">Protocol</button><button type="button" data-sort="access">Access</button><button type="button" data-sort="now">Status</button></li>
         ${items || "<li class=\"ix-row\">The list is not published yet.</li>"}
       </ul>
       ${SCRIPT}
