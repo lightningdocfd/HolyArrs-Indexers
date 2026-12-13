@@ -134,7 +134,7 @@ const NOW = {
 function state(st) {
   const k = nowOf(st), [word, tip] = NOW[k];
   const when = st ? ` (code ${st.code || "none"}, checked ${new Date(st.at).toUTCString().replace(" GMT", " UTC")})` : "";
-  return `<span class="pixel ix-st ix-${k}" title="${esc(tip + when)}">${word}</span>`;
+  return `<span class="pixel ix-st ix-${k}" title="${esc(word + ": " + tip + when)}"><span class="ix-word">${word}</span></span>`;
 }
 
 function main(list, st) {
@@ -151,7 +151,7 @@ function main(list, st) {
       <div class="ix-site"><b>${esc(c.name)}</b><span title="${esc(c.about)}">${esc(c.about)}</span></div>
       <div class="ix-has" aria-label="${esc(kinds.join(", "))}">${ORDER.map((k) => has(c, k) ? `<span class="ix-k" title="${KIND[k]}">${ICON[k]}<span>${KIND[k]}</span></span>` : `<span class="ix-k ix-no" title="No ${KIND[k].toLowerCase()}" aria-hidden="true">${ICON[k]}</span>`).join("")}</div>
       <div class="ix-lang" aria-label="${esc(langs.join(", ") || "Any language")}">${(c.languages || []).map((l) => `<span class="ix-lc" title="${esc(lang(l))}">${FLAG[l] ? `<img src="/flag/${FLAG[l]}.png" alt="" width="22" height="15" loading="lazy">` : ""}${esc(l.toUpperCase())}</span>`).join("") || `<span class="ix-lc">ANY</span>`}</div>
-      <div class="ix-access" title="${ACCESS[access(c)].tip}"><span class="ix-ac">${ACCESS[access(c)].svg}<span>${ACCESS[access(c)].word}</span></span></div>
+      <div class="ix-access" title="${ACCESS[access(c)].word}: ${ACCESS[access(c)].tip}"><span class="ix-ac">${ACCESS[access(c)].svg}<span class="ix-word">${ACCESS[access(c)].word}</span></span></div>
       <div class="ix-now">${state(st[c.id])}</div>
     </li>`;
   }).join("");
@@ -260,7 +260,7 @@ const STYLE = `<style>
   .ix-note { color: var(--muted, inherit); max-width: 70ch; margin: 12px 0 24px; }
   .ix-note a { color: inherit; }
   .ix-list { list-style: none; margin: 0 0 24px; padding: 0; border: 1px solid var(--ink); background: var(--paper-2, var(--paper)); box-shadow: 3px 3px 0 var(--shadow, var(--ink)); }
-  .ix-row { display: grid; grid-template-columns: minmax(0, 2.4fr) 1.2fr 1.2fr .8fr 1.1fr; gap: 20px; align-items: baseline; padding: 10px 20px; border-top: 1px solid var(--line); }
+  .ix-row { display: grid; grid-template-columns: minmax(0, 1fr) 140px 150px 64px 64px; gap: 20px; align-items: baseline; padding: 10px 20px; border-top: 1px solid var(--line); }
   .ix-row:first-child { border-top: 0; }
   .ix-head { font: 400 12px/1 var(--pixel); text-transform: uppercase; letter-spacing: var(--pixel-tracking); word-spacing: var(--pixel-word-spacing); color: var(--muted, inherit); padding-block: 14px; }
   .ix-head button { all: unset; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
@@ -305,6 +305,9 @@ const STYLE = `<style>
   .ix-st::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; background: currentColor; }
   .ix-up::before { background: #2fbf71; }
   .ix-down::before { background: var(--red, #d22f25); }
+  .ix-row:not(.ix-head) .ix-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .ix-row:not(.ix-head) .ix-st::before { width: 12px; height: 12px; margin: 0; }
+  .ix-row:not(.ix-head) .ix-ac svg { width: 18px; height: 18px; }
   .ix-limited::before { background: #e0a91b; }
   .ix-unknown::before { background: #b7b0a2; }
   @media (max-width: 760px) {
