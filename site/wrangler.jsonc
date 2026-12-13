@@ -1,6 +1,7 @@
-// Deploy from this folder: npx wrangler deploy
+// Deployed by .github/workflows/deploy-site.yml on every push to main that touches site/.
 {
   "name": "holyarrs-indexers",
+  "account_id": "e8d42c7267f5a78583b3ee8ff7356c37",
   "main": "worker.js",
   "compatibility_date": "2026-12-01",
   "workers_dev": false,

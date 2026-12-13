@@ -1,0 +1,45 @@
+name: Deploy site
+
+# indexers.holyarrs.com goes live from main only, the same way plugins do:
+# merge first, then this workflow puts it on Cloudflare.
+on:
+  push:
+    branches: [main]
+    paths: ["site/**", ".github/workflows/deploy-site.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-site
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: site-deploy
+      url: https://indexers.holyarrs.com
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Deploy the Worker
+        working-directory: site
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN is not set in the site-deploy environment."
+            exit 1
+          fi
+          npx --yes wrangler@4.173.1 deploy
+      - name: Check the site answers
+        run: |
+          for i in 1 2 3 4 5; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" "https://indexers.holyarrs.com/?deploy=$GITHUB_SHA")
+            [ "$code" = "200" ] && exit 0
+            sleep 10
+          done
+          echo "::error::indexers.holyarrs.com did not answer 200 after deploy (last: $code)"
+          exit 1
