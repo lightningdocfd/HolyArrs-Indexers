@@ -20,9 +20,9 @@ const SHELL = `${SITE}/plugins/`;
 
 function langBoxes(ls) {
   if (!ls.length) return `<span class="ix-lc">ANY</span>`;
-  const box = (l) => `<span class="ix-lc" title="${esc(lang(l))}">${FLAG[l] ? `<img src="/flag/${FLAG[l]}.png" alt="" width="22" height="15" loading="lazy">` : ""}${esc(l.toUpperCase())}</span>`;
+  const box = (l) => `<span class="ix-lc" data-tip="${esc(lang(l))}">${FLAG[l] ? `<img src="/flag/${FLAG[l]}.png" alt="" width="22" height="15" loading="lazy">` : ""}${esc(l.toUpperCase())}</span>`;
   if (ls.length <= 2) return ls.map(box).join("");
-  return box(ls[0]) + `<span class="ix-lc ix-more" title="${esc(ls.slice(1).map(lang).join(", "))}">+${ls.length - 1}</span>`;
+  return box(ls[0]) + `<span class="ix-lc ix-more" data-tip="${esc(ls.slice(1).map(lang).join(", "))}">+${ls.length - 1}</span>`;
 }
 
 export default {
@@ -165,13 +165,13 @@ const CODE = {
 };
 function state(st) {
   const k = nowOf(st), [word, tip] = NOW[k];
-  let text = `${word}: ${tip}`;
+  let text = word[0] + word.slice(1).toLowerCase();
   if (st) {
     const [name, means] = CODE[st.code] || [st.code >= 500 ? "Server error" : st.code >= 400 ? "Refused" : "Answered", st.code >= 500 ? "The site's server had a problem." : st.code >= 400 ? "The site turned the request away." : "The site answered."];
-    const when = new Date(st.at).toUTCString().replace(" GMT", " UTC").replace(/:\d\d UTC$/, " UTC");
-    text += `\nCode ${st.code || "none"} (${name}): ${means}\nChecked ${when}`;
+    const h = Math.round((Date.now() - new Date(st.at)) / 36e5);
+    text += ` · ${st.code ? st.code + " " + name : name}\nChecked ${h < 1 ? "under an hour" : h === 1 ? "1 hour" : h + " hours"} ago`;
   }
-  return `<span class="pixel ix-st ix-${k}" title="${esc(text)}"><span class="ix-word">${word}</span></span>`;
+  return `<span class="pixel ix-st ix-${k}" data-tip="${esc(text)}"><span class="ix-word">${word}</span></span>`;
 }
 
 function main(list, st) {
@@ -186,10 +186,10 @@ function main(list, st) {
     const now = nowOf(st[c.id]);
     return `<li class="ix-row" data-name="${esc(c.name.toLowerCase())}" data-text="${esc((c.name + " " + c.about).toLowerCase())}" data-has="${esc(kinds.join("|"))}" data-lang="${esc(langs.join("|"))}" data-access="${access(c)}" data-proto="${proto(c)}" data-now="${now}">
       <div class="ix-site"><b>${esc(c.name)}</b><span title="${esc(c.about)}">${esc(c.about)}</span></div>
-      <div class="ix-has" aria-label="${esc(kinds.join(", "))}">${ORDER.map((k) => has(c, k) ? `<span class="ix-k" title="${KIND[k]}">${ICON[k]}<span>${KIND[k]}</span></span>` : `<span class="ix-k ix-no" title="No ${KIND[k].toLowerCase()}" aria-hidden="true">${ICON[k]}</span>`).join("")}</div>
+      <div class="ix-has" aria-label="${esc(kinds.join(", "))}">${ORDER.map((k) => has(c, k) ? `<span class="ix-k" data-tip="${KIND[k]}">${ICON[k]}<span>${KIND[k]}</span></span>` : `<span class="ix-k ix-no" data-tip="No ${KIND[k].toLowerCase()}" aria-hidden="true">${ICON[k]}</span>`).join("")}</div>
       <div class="ix-lang" aria-label="${esc(langs.join(", ") || "Any language")}">${langBoxes(c.languages || [])}</div>
-      <div class="ix-pr" title="${PROTO[proto(c)][0]}: ${PROTO[proto(c)][1]}"><span class="ix-ac">${PROTO[proto(c)][2]}<span class="ix-word">${PROTO[proto(c)][0]}</span></span></div>
-      <div class="ix-access" title="${ACCESS[access(c)].word}: ${ACCESS[access(c)].tip}"><span class="ix-ac">${ACCESS[access(c)].svg}<span class="ix-word">${ACCESS[access(c)].word}</span></span></div>
+      <div class="ix-pr" data-tip="${{torrent:"Torrent",usenet:"Usenet",direct:"Direct"}[proto(c)]}"><span class="ix-ac">${PROTO[proto(c)][2]}<span class="ix-word">${PROTO[proto(c)][0]}</span></span></div>
+      <div class="ix-access" data-tip="${{open:"Public",signup:"Sign-up",private:"Private"}[access(c)]}"><span class="ix-ac">${ACCESS[access(c)].svg}<span class="ix-word">${ACCESS[access(c)].word}</span></span></div>
       <div class="ix-now">${state(st[c.id])}</div>
     </li>`;
   }).join("");
@@ -344,6 +344,9 @@ const STYLE = `<style>
   .ix-k.ix-no { opacity: .2; }
   .ix-lang { display: flex; flex-wrap: nowrap; gap: 6px; }
   .ix-lc { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 7px 0 3px; border: 1px solid var(--ink); font: 400 14px/1 var(--pixel); letter-spacing: var(--pixel-tracking); }
+  .ix-row [data-tip] { position: relative; }
+  .ix-row [data-tip]:hover::after { content: attr(data-tip); position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 30; white-space: pre; text-align: left; padding: 6px 9px; background: var(--ink); color: var(--paper); border: 1px solid var(--paper); font: 400 13px/1.35 var(--pixel); letter-spacing: var(--pixel-tracking); text-transform: none; pointer-events: none; }
+  .ix-row .ix-st[data-tip]:hover::after { left: auto; right: -8px; transform: none; }
   .ix-more { padding: 0 7px; cursor: help; }
   .ix-lc img { width: 22px; height: 15px; object-fit: cover; border: 1px solid rgba(5, 8, 13, .25); }
   .ix-st { font: 400 12px/1 var(--pixel); text-transform: uppercase; letter-spacing: var(--pixel-tracking); word-spacing: var(--pixel-word-spacing); white-space: nowrap; }
