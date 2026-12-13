@@ -105,6 +105,14 @@ const has = (c, k) => (c.kinds || []).some((x) => (SAME[x] || x) === k);
 // so the flag is only a hint; the code and its name carry the meaning.
 const FLAG = { en: "us", ja: "jp", zh: "cn", ko: "kr", es: "es", pt: "pt", fr: "fr", de: "de", it: "it", ru: "ru", uk: "ua",
   pl: "pl", nl: "nl", sv: "se", tr: "tr", ar: "sa", hi: "in", th: "th", vi: "vn", id: "id", he: "il", el: "gr", cs: "cz", hu: "hu" };
+// One access column answers two questions: who can join, and whether you sign in.
+// A private site always needs an account, so only three states exist.
+const ACCESS = {
+  open: { word: "OPEN", tip: "Public, no account needed", svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>' },
+  signup: { word: "SIGN-UP", tip: "Public, free account needed", svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>' },
+  private: { word: "PRIVATE", tip: "Private, invite only", svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>' },
+};
+const access = (c) => (c.private ? "private" : c.sign_in && c.sign_in.type && c.sign_in.type !== "none" ? "signup" : "open");
 const KIND = { movie: "Movies", tv: "Shows", music: "Music", anime: "Anime", book: "Books", audiobook: "Books", game: "Games", rom: "Games" };
 const LANG = new Intl.DisplayNames(["en"], { type: "language" });
 const lang = (l) => { try { return LANG.of(l); } catch { return l; } };
@@ -123,11 +131,11 @@ function main(list, st) {
     const kinds = [...new Set((c.kinds || []).map((k) => KIND[k] || k))];
     const langs = (c.languages || []).map(lang);
     const now = !st[c.id] ? "unknown" : st[c.id].ok ? "up" : "down";
-    return `<li class="ix-row" data-name="${esc(c.name.toLowerCase())}" data-text="${esc((c.name + " " + c.about).toLowerCase())}" data-has="${esc(kinds.join("|"))}" data-lang="${esc(langs.join("|"))}" data-access="${c.private ? "Private" : "Public"}" data-now="${now}">
+    return `<li class="ix-row" data-name="${esc(c.name.toLowerCase())}" data-text="${esc((c.name + " " + c.about).toLowerCase())}" data-has="${esc(kinds.join("|"))}" data-lang="${esc(langs.join("|"))}" data-access="${c.private ? "Private" : "Public"}" data-acct="${access(c) === "open" ? "No" : "Yes"}" data-now="${now}">
       <div class="ix-site"><b>${esc(c.name)}</b><span title="${esc(c.about)}">${esc(c.about)}</span></div>
       <div class="ix-has" aria-label="${esc(kinds.join(", "))}">${ORDER.map((k) => has(c, k) ? `<span class="ix-k" title="${KIND[k]}">${ICON[k]}<span>${KIND[k]}</span></span>` : `<span class="ix-k ix-no" title="No ${KIND[k].toLowerCase()}" aria-hidden="true">${ICON[k]}</span>`).join("")}</div>
       <div class="ix-lang" aria-label="${esc(langs.join(", ") || "Any language")}">${(c.languages || []).map((l) => `<span class="ix-lc" title="${esc(lang(l))}">${FLAG[l] ? `<img src="/flag/${FLAG[l]}.png" alt="" width="22" height="15" loading="lazy">` : ""}${esc(l.toUpperCase())}</span>`).join("") || `<span class="ix-lc">ANY</span>`}</div>
-      <div class="ix-access">${c.private ? "Private" : "Public"}</div>
+      <div class="ix-access" title="${ACCESS[access(c)].tip}"><span class="ix-ac">${ACCESS[access(c)].svg}<span>${ACCESS[access(c)].word}</span></span></div>
       <div class="ix-now">${state(st[c.id])}</div>
     </li>`;
   }).join("");
@@ -157,7 +165,8 @@ function main(list, st) {
             ${ORDER.map((k) => `<li role="option" data-v="${KIND[k]}" aria-selected="false" tabindex="-1"><span class="ix-k">${ICON[k]}</span>${KIND[k]}</li>`).join("")}
           </ul></div></div>
         <label><span>Language</span><select name="lang"><option value="">All</option>${opts(allLangs)}</select></label>
-        <label><span>Access</span><select name="access"><option value="">All</option><option>Public</option><option>Private</option></select></label>
+        <label><span>Join</span><select name="access"><option value="">All</option><option>Public</option><option>Private</option></select></label>
+        <label><span>Account</span><select name="acct"><option value="">All</option><option value="No">Not needed</option><option value="Yes">Needed</option></select></label>
         <label><span>Right now</span><select name="now"><option value="">All</option><option value="up">Answering</option><option value="down">Not answering</option></select></label>
       </form>
       <p class="ix-count" aria-live="polite"></p>
@@ -183,7 +192,7 @@ const SCRIPT = `<script>
     for (const r of rows) {
       const d = r.dataset;
       const ok = (!q || d.text.includes(q)) && (!f.has.value || d.has.split("|").includes(f.has.value)) &&
-        (!f.lang.value || d.lang.split("|").includes(f.lang.value)) && (!f.access.value || d.access === f.access.value) &&
+        (!f.lang.value || d.lang.split("|").includes(f.lang.value)) && (!f.access.value || d.access === f.access.value) && (!f.acct.value || d.acct === f.acct.value) &&
         (!f.now.value || d.now === f.now.value);
       r.hidden = !ok; shown += ok;
     }
@@ -236,7 +245,7 @@ const STYLE = `<style>
   .ix-head button::after { content: "\\2195"; opacity: .35; }
   .ix-head button[aria-sort="ascending"]::after { content: "\\2191"; opacity: 1; }
   .ix-head button[aria-sort="descending"]::after { content: "\\2193"; opacity: 1; }
-  .ix-filters { display: grid; grid-template-columns: 2fr repeat(4, 1fr); gap: 12px; margin: 0 0 12px; }
+  .ix-filters { display: grid; grid-template-columns: 2fr repeat(5, 1fr); gap: 12px; margin: 0 0 12px; }
   .ix-filters label, .ix-field { display: grid; gap: 6px; }
   .ix-pick { position: relative; }
   .ix-pick__btn { all: unset; box-sizing: border-box; width: 100%; min-height: 44px; padding: 10px 36px 10px 12px; border: 1px solid var(--ink); background: var(--paper-2, var(--paper)); color: var(--ink); font: 400 15px/1.2 var(--sans); cursor: pointer; position: relative; }
@@ -255,6 +264,8 @@ const STYLE = `<style>
   .ix-site { min-width: 0; }
   .ix-site span { display: block; font-size: 11px; line-height: 1.3; color: var(--muted, inherit); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ix-has, .ix-lang, .ix-access { font-size: 15px; }
+  .ix-ac { display: inline-flex; align-items: center; gap: 6px; font: 400 13px/1 var(--pixel); letter-spacing: var(--pixel-tracking); word-spacing: .15em; white-space: nowrap; }
+  .ix-ac svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
   .ix-has { display: flex; flex-wrap: nowrap; gap: 10px; }
   .ix-k { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
   .ix-k svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
