@@ -18,6 +18,13 @@ const COVER_SRC = `https://raw.githubusercontent.com/${REPO}/main/site/img/${COV
 // The shell (header, footer, styles) comes from the plugins page, the closest page in kind.
 const SHELL = `${SITE}/plugins/`;
 
+function langBoxes(ls) {
+  if (!ls.length) return `<span class="ix-lc">ANY</span>`;
+  const box = (l) => `<span class="ix-lc" title="${esc(lang(l))}">${FLAG[l] ? `<img src="/flag/${FLAG[l]}.png" alt="" width="22" height="15" loading="lazy">` : ""}${esc(l.toUpperCase())}</span>`;
+  if (ls.length <= 2) return ls.map(box).join("");
+  return box(ls[0]) + `<span class="ix-lc ix-more" title="${esc(ls.slice(1).map(lang).join(", "))}">+${ls.length - 1}</span>`;
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -180,7 +187,7 @@ function main(list, st) {
     return `<li class="ix-row" data-name="${esc(c.name.toLowerCase())}" data-text="${esc((c.name + " " + c.about).toLowerCase())}" data-has="${esc(kinds.join("|"))}" data-lang="${esc(langs.join("|"))}" data-access="${access(c)}" data-proto="${proto(c)}" data-now="${now}">
       <div class="ix-site"><b>${esc(c.name)}</b><span title="${esc(c.about)}">${esc(c.about)}</span></div>
       <div class="ix-has" aria-label="${esc(kinds.join(", "))}">${ORDER.map((k) => has(c, k) ? `<span class="ix-k" title="${KIND[k]}">${ICON[k]}<span>${KIND[k]}</span></span>` : `<span class="ix-k ix-no" title="No ${KIND[k].toLowerCase()}" aria-hidden="true">${ICON[k]}</span>`).join("")}</div>
-      <div class="ix-lang" aria-label="${esc(langs.join(", ") || "Any language")}">${(c.languages || []).map((l) => `<span class="ix-lc" title="${esc(lang(l))}">${FLAG[l] ? `<img src="/flag/${FLAG[l]}.png" alt="" width="22" height="15" loading="lazy">` : ""}${esc(l.toUpperCase())}</span>`).join("") || `<span class="ix-lc">ANY</span>`}</div>
+      <div class="ix-lang" aria-label="${esc(langs.join(", ") || "Any language")}">${langBoxes(c.languages || [])}</div>
       <div class="ix-pr" title="${PROTO[proto(c)][0]}: ${PROTO[proto(c)][1]}"><span class="ix-ac">${PROTO[proto(c)][2]}<span class="ix-word">${PROTO[proto(c)][0]}</span></span></div>
       <div class="ix-access" title="${ACCESS[access(c)].word}: ${ACCESS[access(c)].tip}"><span class="ix-ac">${ACCESS[access(c)].svg}<span class="ix-word">${ACCESS[access(c)].word}</span></span></div>
       <div class="ix-now">${state(st[c.id])}</div>
@@ -337,6 +344,7 @@ const STYLE = `<style>
   .ix-k.ix-no { opacity: .2; }
   .ix-lang { display: flex; flex-wrap: nowrap; gap: 6px; }
   .ix-lc { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 7px 0 3px; border: 1px solid var(--ink); font: 400 14px/1 var(--pixel); letter-spacing: var(--pixel-tracking); }
+  .ix-more { padding: 0 7px; cursor: help; }
   .ix-lc img { width: 22px; height: 15px; object-fit: cover; border: 1px solid rgba(5, 8, 13, .25); }
   .ix-st { font: 400 12px/1 var(--pixel); text-transform: uppercase; letter-spacing: var(--pixel-tracking); word-spacing: var(--pixel-word-spacing); white-space: nowrap; }
   .ix-st::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; background: currentColor; }
