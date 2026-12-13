@@ -138,7 +138,7 @@ const proto = (c) => (PROTO[c.protocol] ? c.protocol : "torrent");
 const KIND = { movie: "Movies", tv: "Shows", music: "Music", anime: "Anime", book: "Books", audiobook: "Books", game: "Games", rom: "Games" };
 const LANG = new Intl.DisplayNames(["en"], { type: "language" });
 const lang = (l) => { try { return LANG.of(l); } catch { return l; } };
-const TITLE = "HolyArrs indexers";
+const TITLE = "HolyArrs Indexers";
 const DESC = "Indexers for HolyArrs, the self-hosted app for movies, shows and music. Every site it can search is a small signed card, and you can see which ones answer right now.";
 
 // A site that answers 401, 403 or 429 is online but turned our check away (often a bot check),
@@ -410,7 +410,7 @@ function seo(list) {
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="HolyArrs indexers. More sites for HolyArrs to search.">
+<meta property="og:image:alt" content="HolyArrs Indexers. More sites for HolyArrs to search.">
 <meta name="twitter:title" content="${TITLE}">
 <meta name="twitter:description" content="${DESC}">
 <meta name="twitter:image" content="${HOME}img/social/${COVER}">
