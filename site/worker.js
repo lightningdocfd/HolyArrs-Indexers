@@ -138,8 +138,8 @@ const proto = (c) => (PROTO[c.protocol] ? c.protocol : "torrent");
 const KIND = { movie: "Movies", tv: "Shows", music: "Music", anime: "Anime", book: "Books", audiobook: "Books", game: "Games", rom: "Games" };
 const LANG = new Intl.DisplayNames(["en"], { type: "language" });
 const lang = (l) => { try { return LANG.of(l); } catch { return l; } };
-const TITLE = "Indexers · HolyArrs";
-const DESC = "Every site HolyArrs searches, and which ones answer right now. Each site is a small signed card anyone can add to.";
+const TITLE = "HolyArrs indexers";
+const DESC = "Indexers for HolyArrs, the self-hosted app for movies, shows and music. Every site it can search is a small signed card, and you can see which ones answer right now.";
 
 // A site that answers 401, 403 or 429 is online but turned our check away (often a bot check),
 // so it gets its own yellow state instead of counting as fully up.
@@ -410,7 +410,7 @@ function seo(list) {
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="HolyArrs Indexers. Every site HolyArrs searches, and which ones answer right now.">
+<meta property="og:image:alt" content="HolyArrs indexers. More sites for HolyArrs to search.">
 <meta name="twitter:title" content="${TITLE}">
 <meta name="twitter:description" content="${DESC}">
 <meta name="twitter:image" content="${HOME}img/social/${COVER}">
