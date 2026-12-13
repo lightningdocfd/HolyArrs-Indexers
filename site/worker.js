@@ -117,7 +117,7 @@ function main(list, st) {
     const now = !st[c.id] ? "unknown" : st[c.id].ok ? "up" : "down";
     return `<li class="ix-row" data-name="${esc(c.name.toLowerCase())}" data-text="${esc((c.name + " " + c.about).toLowerCase())}" data-has="${esc(kinds.join("|"))}" data-lang="${esc(langs.join("|"))}" data-access="${c.private ? "Private" : "Public"}" data-now="${now}">
       <div class="ix-site"><b>${esc(c.name)}</b><span title="${esc(c.about)}">${esc(c.about)}</span></div>
-      <div class="ix-has" aria-label="${esc(kinds.join(", "))}">${ORDER.filter((k) => has(c, k)).map((k) => `<span class="ix-k" title="${KIND[k]}">${ICON[k]}<span>${KIND[k]}</span></span>`).join("")}</div>
+      <div class="ix-has" aria-label="${esc(kinds.join(", "))}">${ORDER.map((k) => has(c, k) ? `<span class="ix-k" title="${KIND[k]}">${ICON[k]}<span>${KIND[k]}</span></span>` : `<span class="ix-k ix-no" title="No ${KIND[k].toLowerCase()}" aria-hidden="true">${ICON[k]}</span>`).join("")}</div>
       <div class="ix-lang">${esc(langs.join(", ") || "Any")}</div>
       <div class="ix-access">${c.private ? "Private" : "Public"}</div>
       <div class="ix-now">${state(st[c.id])}</div>
@@ -141,7 +141,13 @@ function main(list, st) {
       <p class="ix-note">${up} of ${list.length} answered our last check. We check each site's front page every 6 hours.</p>
       <form class="ix-filters" role="search" onsubmit="return false">
         <label><span>Search</span><input type="search" name="q" placeholder="Name or what it has" autocomplete="off"></label>
-        <label><span>Has</span><select name="has"><option value="">All</option>${opts(allKinds)}</select></label>
+        <div class="ix-field"><span id="ix-has-l">Has</span><div class="ix-pick">
+          <input type="hidden" name="has" value="">
+          <button type="button" class="ix-pick__btn" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="ix-has-l"><span class="ix-pick__val">All</span></button>
+          <ul class="ix-pick__list" role="listbox" aria-labelledby="ix-has-l" hidden>
+            <li role="option" data-v="" aria-selected="true" tabindex="-1">All</li>
+            ${ORDER.map((k) => `<li role="option" data-v="${KIND[k]}" aria-selected="false" tabindex="-1"><span class="ix-k">${ICON[k]}</span>${KIND[k]}</li>`).join("")}
+          </ul></div></div>
         <label><span>Language</span><select name="lang"><option value="">All</option>${opts(allLangs)}</select></label>
         <label><span>Access</span><select name="access"><option value="">All</option><option>Public</option><option>Private</option></select></label>
         <label><span>Right now</span><select name="now"><option value="">All</option><option value="up">Answering</option><option value="down">Not answering</option></select></label>
@@ -178,6 +184,26 @@ const SCRIPT = `<script>
     count.textContent = shown === rows.length ? rows.length + " sites" : shown + " of " + rows.length + " sites";
   }
   f.addEventListener("input", apply);
+  for (const pick of document.querySelectorAll(".ix-pick")) {
+    const btn = pick.querySelector("button"), menu = pick.querySelector("ul"), val = pick.querySelector("input");
+    const items = [...menu.children];
+    const open = (on) => { menu.hidden = !on; btn.setAttribute("aria-expanded", on); if (on) (items.find((i) => i.getAttribute("aria-selected") === "true") || items[0]).focus(); };
+    const choose = (li) => {
+      for (const i of items) i.setAttribute("aria-selected", i === li);
+      val.value = li.dataset.v; pick.querySelector(".ix-pick__val").innerHTML = li.innerHTML;
+      open(false); btn.focus(); apply();
+    };
+    btn.addEventListener("click", () => open(menu.hidden));
+    menu.addEventListener("click", (e) => { const li = e.target.closest("li"); if (li) choose(li); });
+    menu.addEventListener("keydown", (e) => {
+      const at = items.indexOf(document.activeElement);
+      if (e.key === "ArrowDown") { e.preventDefault(); items[Math.min(at + 1, items.length - 1)].focus(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); items[Math.max(at - 1, 0)].focus(); }
+      else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(document.activeElement); }
+      else if (e.key === "Escape" || e.key === "Tab") { open(false); if (e.key === "Escape") btn.focus(); }
+    });
+    document.addEventListener("click", (e) => { if (!pick.contains(e.target)) open(false); });
+  }
   list.querySelector(".ix-head").addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;
     dir = key === b.dataset.sort ? -dir : 1; key = b.dataset.sort;
@@ -203,7 +229,16 @@ const STYLE = `<style>
   .ix-head button[aria-sort="ascending"]::after { content: "\\2191"; opacity: 1; }
   .ix-head button[aria-sort="descending"]::after { content: "\\2193"; opacity: 1; }
   .ix-filters { display: grid; grid-template-columns: 2fr repeat(4, 1fr); gap: 12px; margin: 0 0 12px; }
-  .ix-filters label { display: grid; gap: 6px; }
+  .ix-filters label, .ix-field { display: grid; gap: 6px; }
+  .ix-pick { position: relative; }
+  .ix-pick__btn { all: unset; box-sizing: border-box; width: 100%; min-height: 44px; padding: 10px 36px 10px 12px; border: 1px solid var(--ink); background: var(--paper-2, var(--paper)); color: var(--ink); font: 400 15px/1.2 var(--sans); cursor: pointer; position: relative; }
+  .ix-pick__btn::after { content: ""; position: absolute; right: 14px; top: 50%; width: 7px; height: 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-70%) rotate(45deg); }
+  .ix-pick__btn:focus-visible { outline: 2px solid var(--red, #d22f25); outline-offset: 2px; }
+  .ix-pick__val, .ix-pick__list li { display: flex; align-items: center; gap: 8px; }
+  .ix-pick__list { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 4px 0; list-style: none; border: 1px solid var(--ink); background: var(--paper-2, var(--paper)); box-shadow: 3px 3px 0 var(--shadow, var(--ink)); }
+  .ix-pick__list li { padding: 9px 12px; font: 400 15px/1.2 var(--sans); cursor: pointer; }
+  .ix-pick__list li:hover, .ix-pick__list li:focus { background: var(--ink); color: var(--paper); outline: none; }
+  .ix-pick__list li[aria-selected="true"] { font-weight: 600; }
   .ix-filters span { font: 400 12px/1 var(--pixel); text-transform: uppercase; letter-spacing: var(--pixel-tracking); word-spacing: var(--pixel-word-spacing); color: var(--muted, inherit); }
   .ix-filters input, .ix-filters select { font: 400 15px/1.2 var(--sans); color: var(--ink); background: var(--paper-2, var(--paper)); border: 1px solid var(--ink); border-radius: 0; padding: 10px 12px; min-height: 44px; width: 100%; box-sizing: border-box; }
   .ix-count { font-size: 14px; color: var(--muted, inherit); margin: 0 0 12px; }
@@ -217,6 +252,7 @@ const STYLE = `<style>
   .ix-k svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
   .ix-k > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .ix-k svg { width: 18px; height: 18px; }
+  .ix-k.ix-no { opacity: .2; }
   .ix-st { font: 400 12px/1 var(--pixel); text-transform: uppercase; letter-spacing: var(--pixel-tracking); word-spacing: var(--pixel-word-spacing); white-space: nowrap; }
   .ix-st::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; background: currentColor; }
   .ix-up::before { background: #2fbf71; }
