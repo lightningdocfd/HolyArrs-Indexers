@@ -1,5 +1,6 @@
 // Sites written into the app itself rather than as cards; listed so the page shows every site HolyArrs searches.
 import BUILTIN from "./builtin.json";
+import PREVIEW from "./preview-filters.html";
 // indexers.holyarrs.com: the list of sites HolyArrs can search, whether each
 // one answers right now, and the signed card list the app downloads.
 // The signed file is served as published on the repo's "published" branch;
@@ -51,6 +52,12 @@ export default {
         return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${HOME}</loc><changefreq>daily</changefreq></url></urlset>\n`, { headers: { "content-type": "application/xml" } });
       case "/":
         return page(await cards(), await status(env));
+      case "/preview/filters": {
+        // Temporary preview of filter-bar layouts; not linked, not indexed.
+        const res = new HTMLRewriter().on("form.ix-filters", { element(e) { e.before(PREVIEW, { html: true }); } }).transform(await page(await cards(), await status(env)));
+        const h = new Headers(res.headers); h.set("x-robots-tag", "noindex"); h.set("cache-control", "no-store");
+        return new Response(res.body, { status: res.status, headers: h });
+      }
       default:
         // The page borrows holyarrs.com's styles, fonts, pictures and scripts.
         if (/\.(css|js|woff2?|svg|png|webp|jpe?g|ico)$/.test(url.pathname)) {
