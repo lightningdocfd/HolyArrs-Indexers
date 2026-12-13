@@ -131,10 +131,33 @@ const NOW = {
   down: ["DOWN", "No answer or a server error"],
   unknown: ["NEW", "Not checked yet"],
 };
+// What a reply code means, in plain words, for the status hover text.
+const CODE = {
+  200: ["OK", "The front page loaded normally."],
+  301: ["Moved", "The site sent us to its new address, which answered."],
+  302: ["Redirect", "The site sent us on to another page, which answered."],
+  401: ["Unauthorized", "The site wants a sign-in before it shows anything."],
+  403: ["Forbidden", "The site is online but refused our automated check, often with a bot check. Searches from HolyArrs may still work."],
+  404: ["Not found", "The site is online, but its front page is missing. Its search usually still works."],
+  429: ["Too many requests", "The site is online but is limiting how often it can be asked. Try again later."],
+  500: ["Server error", "The site's server failed while answering."],
+  502: ["Bad gateway", "Something in front of the site could not reach it."],
+  503: ["Unavailable", "The site is down for now, often for upkeep or overload."],
+  504: ["Gateway timeout", "Something in front of the site waited too long for it."],
+  520: ["Unknown error", "The site's protection service got an odd reply from it."],
+  521: ["Web server down", "The site's protection service could not reach it."],
+  522: ["Connection timed out", "The site's protection service timed out reaching it."],
+  0: ["No answer", "The site did not answer within 15 seconds, or its address could not be found."],
+};
 function state(st) {
   const k = nowOf(st), [word, tip] = NOW[k];
-  const when = st ? ` (code ${st.code || "none"}, checked ${new Date(st.at).toUTCString().replace(" GMT", " UTC")})` : "";
-  return `<span class="pixel ix-st ix-${k}" title="${esc(word + ": " + tip + when)}"><span class="ix-word">${word}</span></span>`;
+  let text = `${word}: ${tip}`;
+  if (st) {
+    const [name, means] = CODE[st.code] || [st.code >= 500 ? "Server error" : st.code >= 400 ? "Refused" : "Answered", st.code >= 500 ? "The site's server had a problem." : st.code >= 400 ? "The site turned the request away." : "The site answered."];
+    const when = new Date(st.at).toUTCString().replace(" GMT", " UTC").replace(/:\d\d UTC$/, " UTC");
+    text += `\nCode ${st.code || "none"} (${name}): ${means}\nChecked ${when}`;
+  }
+  return `<span class="pixel ix-st ix-${k}" title="${esc(text)}"><span class="ix-word">${word}</span></span>`;
 }
 
 function main(list, st) {
@@ -308,6 +331,10 @@ const STYLE = `<style>
   .ix-row:not(.ix-head) .ix-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .ix-row:not(.ix-head) .ix-st::before { width: 12px; height: 12px; margin: 0; }
   .ix-row:not(.ix-head) .ix-ac svg { width: 18px; height: 18px; }
+  @media (min-width: 761px) {
+    .ix-row .ix-access, .ix-row .ix-now { display: flex; justify-content: center; align-self: center; }
+    .ix-head [data-sort="access"], .ix-head [data-sort="now"] { justify-self: center; }
+  }
   .ix-limited::before { background: #e0a91b; }
   .ix-unknown::before { background: #b7b0a2; }
   @media (max-width: 760px) {
