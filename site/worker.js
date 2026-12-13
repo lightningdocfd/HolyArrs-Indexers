@@ -208,7 +208,7 @@ function main(list, st) {
     <section class="tv-stage ix-stage">
       <div class="tv-stage__in">
         <div class="tv-stage__copy">
-          <h1>The sites HolyArrs searches.</h1>
+          <h1>Search more with HolyArrs.</h1>
           <p class="tv-lede">${list.length} sites, each one a small card with no code in it. HolyArrs downloads the signed list once a day, so a new or fixed site reaches every install without an update.</p>
           <div class="tv-cta"><a class="box box--red" href="${REQUEST}">Submit a site</a><a class="box" href="${REPORT}">Report a broken site</a><a class="box" href="https://github.com/${REPO}">Write a card</a></div>
         </div>
