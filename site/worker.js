@@ -265,7 +265,13 @@ const SCRIPT = `<script>
   // Each dropdown field is exactly as wide as its open menu.
   const fit = () => { for (const pick of document.querySelectorAll(".ix-pick")) {
     const m = pick.querySelector("ul"); m.style.cssText = "visibility:hidden;width:max-content;min-width:0"; m.hidden = false;
-    pick.closest(".ix-field").style.setProperty("--w", Math.ceil(m.getBoundingClientRect().width) + 1 + "px");
+    let w = m.getBoundingClientRect().width;
+    // The closed field must also fit the longest choice once it is picked.
+    const b = pick.querySelector("button"), v = b.querySelector(".ix-pick__val"), keep = v.innerHTML;
+    b.style.width = "max-content";
+    for (const li of m.querySelectorAll("li")) { v.innerHTML = li.innerHTML; w = Math.max(w, b.getBoundingClientRect().width); }
+    v.innerHTML = keep; b.style.width = "";
+    pick.closest(".ix-field").style.setProperty("--w", Math.ceil(w) + 1 + "px");
     m.hidden = true; m.style.cssText = "";
   } };
   // Measure again once the pixel font has loaded; the fallback font is wider.
