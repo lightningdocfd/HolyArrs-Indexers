@@ -210,7 +210,8 @@ function main(list, st) {
   const allKinds = ["Movies", "Shows", "Music", "Books", "Games", ...list.flatMap((c) => (c.kinds || []).map((k) => KIND[k] || k))];
   const allLangs = list.flatMap((c) => (c.languages || []).map(lang));
   return `
-    <section class="tv-stage ix-stage">
+    <section class="tv-stage tv-stage--indexers ix-stage">
+      <div class="tv-stage__sky" aria-hidden="true"></div>
       <div class="tv-stage__in">
         <div class="tv-stage__copy">
           <h1>Search more with HolyArrs.</h1>
