@@ -1,3 +1,5 @@
+// Sites written into the app itself rather than as cards; listed so the page shows every site HolyArrs searches.
+import BUILTIN from "./builtin.json";
 // indexers.holyarrs.com: the list of sites HolyArrs can search, whether each
 // one answers right now, and the signed card list the app downloads.
 // The signed file is served as published on the repo's "published" branch;
@@ -71,13 +73,14 @@ export default {
 
 async function cards() {
   const r = await fetch(LIST, { cf: { cacheTtl: 300, cacheEverything: true } });
-  if (!r.ok) return [];
+  if (!r.ok) return [...BUILTIN];
   try {
     const s = await r.json();
     const payload = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.payload), (ch) => ch.charCodeAt(0))));
-    return (payload.cards || []).sort((a, b) => a.name.localeCompare(b.name));
+    const ids = new Set((payload.cards || []).map((c) => c.id));
+    return [...(payload.cards || []), ...BUILTIN.filter((c) => !ids.has(c.id))].sort((a, b) => a.name.localeCompare(b.name));
   } catch {
-    return [];
+    return [...BUILTIN];
   }
 }
 
