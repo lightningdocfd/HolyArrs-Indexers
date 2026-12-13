@@ -269,7 +269,7 @@ const SCRIPT = `<script>
     m.hidden = true; m.style.cssText = "";
   } };
   // Measure again once the pixel font has loaded; the fallback font is wider.
-  fit(); document.fonts && document.fonts.ready.then(fit);
+  fit(); document.fonts && document.fonts.ready.then(fit); addEventListener("load", fit); if (document.fonts) document.fonts.onloadingdone = fit;
   f.addEventListener("input", apply);
   for (const pick of document.querySelectorAll(".ix-pick")) {
     const btn = pick.querySelector("button"), menu = pick.querySelector("ul"), val = pick.querySelector("input");
