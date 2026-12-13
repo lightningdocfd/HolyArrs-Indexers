@@ -122,18 +122,31 @@ const lang = (l) => { try { return LANG.of(l); } catch { return l; } };
 const TITLE = "Indexers · HolyArrs";
 const DESC = "Every site HolyArrs searches, and which ones answer right now. Each site is a small signed card anyone can add to.";
 
+// A site that answers 401, 403 or 429 is online but turned our check away (often a bot check),
+// so it gets its own yellow state instead of counting as fully up.
+const nowOf = (st) => (!st ? "unknown" : !st.ok ? "down" : [401, 403, 429].includes(st.code) ? "limited" : "up");
+const NOW = {
+  up: ["UP", "Answered our check"],
+  limited: ["LIMITED", "Online, but turned our check away"],
+  down: ["DOWN", "No answer or a server error"],
+  unknown: ["NEW", "Not checked yet"],
+};
 function state(st) {
-  if (!st) return `<span class="pixel ix-st">Not checked yet</span>`;
-  const when = new Date(st.at).toUTCString().replace(" GMT", " UTC");
-  return `<span class="pixel ix-st ${st.ok ? "ix-up" : "ix-down"}" title="Checked ${esc(when)}">${st.ok ? "Answering" : "Not answering"}</span>`;
+  const k = nowOf(st), [word, tip] = NOW[k];
+  const when = st ? ` (code ${st.code || "none"}, checked ${new Date(st.at).toUTCString().replace(" GMT", " UTC")})` : "";
+  return `<span class="pixel ix-st ix-${k}" title="${esc(tip + when)}">${word}</span>`;
 }
 
 function main(list, st) {
-  const up = list.filter((c) => st[c.id]?.ok).length;
+  const up = list.filter((c) => nowOf(st[c.id]) === "up").length;
+  const lim = list.filter((c) => nowOf(st[c.id]) === "limited").length;
+  const last = Object.values(st).map((x) => Date.parse(x.at)).filter(Boolean).sort().pop();
+  const hours = last ? Math.max(0, Math.round((Date.now() - last) / 3600e3)) : null;
+  const ago = hours === null ? "" : hours === 0 ? " less than an hour ago" : ` ${hours} hour${hours === 1 ? "" : "s"} ago`;
   const items = list.map((c) => {
     const kinds = [...new Set((c.kinds || []).map((k) => KIND[k] || k))];
     const langs = (c.languages || []).map(lang);
-    const now = !st[c.id] ? "unknown" : st[c.id].ok ? "up" : "down";
+    const now = nowOf(st[c.id]);
     return `<li class="ix-row" data-name="${esc(c.name.toLowerCase())}" data-text="${esc((c.name + " " + c.about).toLowerCase())}" data-has="${esc(kinds.join("|"))}" data-lang="${esc(langs.join("|"))}" data-access="${access(c)}" data-now="${now}">
       <div class="ix-site"><b>${esc(c.name)}</b><span title="${esc(c.about)}">${esc(c.about)}</span></div>
       <div class="ix-has" aria-label="${esc(kinds.join(", "))}">${ORDER.map((k) => has(c, k) ? `<span class="ix-k" title="${KIND[k]}">${ICON[k]}<span>${KIND[k]}</span></span>` : `<span class="ix-k ix-no" title="No ${KIND[k].toLowerCase()}" aria-hidden="true">${ICON[k]}</span>`).join("")}</div>
@@ -165,7 +178,7 @@ function main(list, st) {
     </section>
     <section class="tv-sec" id="list">
       <h2>Sites you can search</h2>
-      <p class="ix-note">${up} of ${list.length} answered our last check. We check each site's front page every 6 hours.</p>
+      <p class="ix-note">Last check${ago}: ${up} up${lim ? `, ${lim} limited` : ""}, ${list.filter((c) => nowOf(st[c.id]) === "down").length} down, out of ${list.length} sites. We check each site's front page every 6 hours.</p>
       <form class="ix-filters" role="search" onsubmit="return false">
         <label><span>Search</span><input type="search" name="q" placeholder="Name or what it has" autocomplete="off"></label>
         <div class="ix-field"><span id="ix-has-l">Has</span><div class="ix-pick">
@@ -177,7 +190,7 @@ function main(list, st) {
           </ul></div></div>
         ${picker("lang", "Language", langCodes.map((l) => [lang(l), `<span class="ix-lc">${FLAG[l] ? `<img src="/flag/${FLAG[l]}.png" alt="" width="22" height="15">` : ""}${esc(l.toUpperCase())}</span>${esc(lang(l))}`]))}
         ${picker("access", "Access", ["open", "signup", "private"].map((k) => [k, `<span class="ix-ac">${ACCESS[k].svg}<span>${ACCESS[k].word}</span></span>`, ACCESS[k].tip]))}
-        ${picker("now", "Status", [["up", `<span class="pixel ix-st ix-up">Answering</span>`], ["down", `<span class="pixel ix-st ix-down">Not answering</span>`], ["unknown", `<span class="pixel ix-st">Not checked yet</span>`]])}
+        ${picker("now", "Status", ["up", "limited", "down", "unknown"].map((k) => [k, `<span class="pixel ix-st ix-${k}">${NOW[k][0]}</span>`, NOW[k][1]]))}
       </form>
       <p class="ix-count" aria-live="polite"></p>
       <ul class="ix-list">
@@ -194,7 +207,7 @@ const SCRIPT = `<script>
 (() => {
   const list = document.querySelector(".ix-list"), f = document.querySelector(".ix-filters"), count = document.querySelector(".ix-count");
   const rows = [...list.querySelectorAll(".ix-row:not(.ix-head)")];
-  const order = { up: 0, unknown: 1, down: 2 };
+  const order = { up: 0, limited: 1, unknown: 2, down: 3 };
   let key = "name", dir = 1;
   function apply() {
     const q = f.q.value.trim().toLowerCase();
@@ -292,6 +305,8 @@ const STYLE = `<style>
   .ix-st::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; background: currentColor; }
   .ix-up::before { background: #2fbf71; }
   .ix-down::before { background: var(--red, #d22f25); }
+  .ix-limited::before { background: #e0a91b; }
+  .ix-unknown::before { background: #b7b0a2; }
   @media (max-width: 760px) {
     .ix-filters { grid-template-columns: 1fr 1fr; }
     .ix-filters label:first-child { grid-column: 1 / -1; }
