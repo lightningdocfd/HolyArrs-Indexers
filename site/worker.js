@@ -103,7 +103,7 @@ const SAME = { audiobook: "book", rom: "game" };
 const has = (c, k) => (c.kinds || []).some((x) => (SAME[x] || x) === k);
 // A flag sits faded behind each language code. A language is not a country,
 // so the flag is only a hint; the code and its name carry the meaning.
-const FLAG = { en: "gb", ja: "jp", zh: "cn", ko: "kr", es: "es", pt: "pt", fr: "fr", de: "de", it: "it", ru: "ru", uk: "ua",
+const FLAG = { en: "us", ja: "jp", zh: "cn", ko: "kr", es: "es", pt: "pt", fr: "fr", de: "de", it: "it", ru: "ru", uk: "ua",
   pl: "pl", nl: "nl", sv: "se", tr: "tr", ar: "sa", hi: "in", th: "th", vi: "vn", id: "id", he: "il", el: "gr", cs: "cz", hu: "hu" };
 const KIND = { movie: "Movies", tv: "Shows", music: "Music", anime: "Anime", book: "Books", audiobook: "Books", game: "Games", rom: "Games" };
 const LANG = new Intl.DisplayNames(["en"], { type: "language" });
@@ -126,7 +126,7 @@ function main(list, st) {
     return `<li class="ix-row" data-name="${esc(c.name.toLowerCase())}" data-text="${esc((c.name + " " + c.about).toLowerCase())}" data-has="${esc(kinds.join("|"))}" data-lang="${esc(langs.join("|"))}" data-access="${c.private ? "Private" : "Public"}" data-now="${now}">
       <div class="ix-site"><b>${esc(c.name)}</b><span title="${esc(c.about)}">${esc(c.about)}</span></div>
       <div class="ix-has" aria-label="${esc(kinds.join(", "))}">${ORDER.map((k) => has(c, k) ? `<span class="ix-k" title="${KIND[k]}">${ICON[k]}<span>${KIND[k]}</span></span>` : `<span class="ix-k ix-no" title="No ${KIND[k].toLowerCase()}" aria-hidden="true">${ICON[k]}</span>`).join("")}</div>
-      <div class="ix-lang" aria-label="${esc(langs.join(", ") || "Any language")}">${(c.languages || []).map((l) => `<span class="ix-lc" title="${esc(lang(l))}"${FLAG[l] ? ` style="--f:url(/flag/${FLAG[l]}.png)"` : ""}>${esc(l.toUpperCase())}</span>`).join("") || `<span class="ix-lc">ANY</span>`}</div>
+      <div class="ix-lang" aria-label="${esc(langs.join(", ") || "Any language")}">${(c.languages || []).map((l) => `<span class="ix-lc" title="${esc(lang(l))}">${FLAG[l] ? `<img src="/flag/${FLAG[l]}.png" alt="" width="22" height="15" loading="lazy">` : ""}${esc(l.toUpperCase())}</span>`).join("") || `<span class="ix-lc">ANY</span>`}</div>
       <div class="ix-access">${c.private ? "Private" : "Public"}</div>
       <div class="ix-now">${state(st[c.id])}</div>
     </li>`;
@@ -262,8 +262,8 @@ const STYLE = `<style>
   .ix-k svg { width: 18px; height: 18px; }
   .ix-k.ix-no { opacity: .2; }
   .ix-lang { display: flex; flex-wrap: nowrap; gap: 6px; }
-  .ix-lc { position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; min-width: 38px; height: 26px; padding: 0 6px; border: 1px solid var(--ink); font: 400 13px/1 var(--pixel); letter-spacing: var(--pixel-tracking); isolation: isolate; }
-  .ix-lc::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--f, none) center / cover no-repeat; opacity: .28; }
+  .ix-lc { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 7px 0 3px; border: 1px solid var(--ink); font: 400 14px/1 var(--pixel); letter-spacing: var(--pixel-tracking); }
+  .ix-lc img { width: 22px; height: 15px; object-fit: cover; border: 1px solid rgba(5, 8, 13, .25); }
   .ix-st { font: 400 12px/1 var(--pixel); text-transform: uppercase; letter-spacing: var(--pixel-tracking); word-spacing: var(--pixel-word-spacing); white-space: nowrap; }
   .ix-st::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; background: currentColor; }
   .ix-up::before { background: #2fbf71; }
