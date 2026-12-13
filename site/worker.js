@@ -121,6 +121,10 @@ const STYLE = `<style>
   .ix-st::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; background: currentColor; }
   .ix-up::before { background: #2fbf71; }
   .ix-down::before { background: var(--red, #d22f25); }
+  @media (max-width: 700px) {
+    .ix-stage { padding-bottom: 24px; }
+    .ix-stage + #list { margin-top: 0; padding-top: 16px; }
+  }
 </style>`;
 
 // page puts our list inside holyarrs.com's plugins page: same header, footer,
