@@ -142,6 +142,14 @@ function main(list, st) {
       <div class="ix-now">${state(st[c.id])}</div>
     </li>`;
   }).join("");
+  const picker = (name, label, items) => `<div class="ix-field"><span id="ix-${name}-l">${label}</span><div class="ix-pick">
+          <input type="hidden" name="${name}" value="">
+          <button type="button" class="ix-pick__btn" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="ix-${name}-l"><span class="ix-pick__val">All</span></button>
+          <ul class="ix-pick__list" role="listbox" aria-labelledby="ix-${name}-l" hidden>
+            <li role="option" data-v="" aria-selected="true" tabindex="-1">All</li>
+            ${items.map(([v, html, tip]) => `<li role="option" data-v="${esc(v)}" aria-selected="false" tabindex="-1"${tip ? ` title="${esc(tip)}"` : ""}>${html}</li>`).join("")}
+          </ul></div></div>`;
+  const langCodes = [...new Set(list.flatMap((c) => c.languages || []))].sort((a, b) => lang(a).localeCompare(lang(b)));
   const opts = (vals) => [...new Set(vals)].sort().map((v) => `<option>${esc(v)}</option>`).join("");
   const allKinds = ["Movies", "Shows", "Music", "Books", "Games", ...list.flatMap((c) => (c.kinds || []).map((k) => KIND[k] || k))];
   const allLangs = list.flatMap((c) => (c.languages || []).map(lang));
@@ -167,13 +175,13 @@ function main(list, st) {
             <li role="option" data-v="" aria-selected="true" tabindex="-1">All</li>
             ${ORDER.map((k) => `<li role="option" data-v="${KIND[k]}" aria-selected="false" tabindex="-1"><span class="ix-k">${ICON[k]}</span>${KIND[k]}</li>`).join("")}
           </ul></div></div>
-        <label><span>Language</span><select name="lang"><option value="">All</option>${opts(allLangs)}</select></label>
-        <label><span>Access</span><select name="access"><option value="">All</option><option value="open">Open, no account</option><option value="signup">Sign-up, free account</option><option value="private">Private, invite only</option></select></label>
-        <label><span>Right now</span><select name="now"><option value="">All</option><option value="up">Answering</option><option value="down">Not answering</option></select></label>
+        ${picker("lang", "Language", langCodes.map((l) => [lang(l), `<span class="ix-lc">${FLAG[l] ? `<img src="/flag/${FLAG[l]}.png" alt="" width="22" height="15">` : ""}${esc(l.toUpperCase())}</span>${esc(lang(l))}`]))}
+        ${picker("access", "Access", ["open", "signup", "private"].map((k) => [k, `<span class="ix-ac">${ACCESS[k].svg}<span>${ACCESS[k].word}</span></span>`, ACCESS[k].tip]))}
+        ${picker("now", "Status", [["up", `<span class="pixel ix-st ix-up">Answering</span>`], ["down", `<span class="pixel ix-st ix-down">Not answering</span>`], ["unknown", `<span class="pixel ix-st">Not checked yet</span>`]])}
       </form>
       <p class="ix-count" aria-live="polite"></p>
       <ul class="ix-list">
-        <li class="ix-row ix-head"><button type="button" data-sort="name" aria-sort="ascending">Site</button><button type="button" data-sort="has">Has</button><button type="button" data-sort="lang">Languages</button><button type="button" data-sort="access">Access</button><button type="button" data-sort="now">Right now</button></li>
+        <li class="ix-row ix-head"><button type="button" data-sort="name" aria-sort="ascending">Site</button><button type="button" data-sort="has">Has</button><button type="button" data-sort="lang">Languages</button><button type="button" data-sort="access">Access</button><button type="button" data-sort="now">Status</button></li>
         ${items || "<li class=\"ix-row\">The list is not published yet.</li>"}
       </ul>
       ${SCRIPT}
@@ -258,6 +266,9 @@ const STYLE = `<style>
   .ix-pick__list li { padding: 9px 12px; font: 400 15px/1.2 var(--sans); cursor: pointer; }
   .ix-pick__list li:hover, .ix-pick__list li:focus { background: var(--ink); color: var(--paper); outline: none; }
   .ix-pick__list li[aria-selected="true"] { font-weight: 600; }
+  .ix-pick__list li:hover .ix-lc, .ix-pick__list li:focus .ix-lc { border-color: var(--paper); }
+  .ix-pick__val .ix-lc + *, .ix-pick__val .ix-ac { white-space: nowrap; }
+  .ix-pick__btn { overflow: hidden; white-space: nowrap; }
   .ix-filters span { font: 400 12px/1 var(--pixel); text-transform: uppercase; letter-spacing: var(--pixel-tracking); word-spacing: var(--pixel-word-spacing); color: var(--muted, inherit); }
   .ix-filters input, .ix-filters select { font: 400 15px/1.2 var(--sans); color: var(--ink); background: var(--paper-2, var(--paper)); border: 1px solid var(--ink); border-radius: 0; padding: 10px 12px; min-height: 44px; width: 100%; box-sizing: border-box; }
   .ix-count { font-size: 14px; color: var(--muted, inherit); margin: 0 0 12px; }
