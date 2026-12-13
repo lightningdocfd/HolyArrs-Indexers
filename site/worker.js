@@ -292,7 +292,7 @@ const STYLE = `<style>
   .ix-note { color: var(--muted, inherit); max-width: 70ch; margin: 12px 0 24px; }
   .ix-note a { color: inherit; }
   .ix-list { list-style: none; margin: 0 0 24px; padding: 0; border: 1px solid var(--ink); background: var(--paper-2, var(--paper)); box-shadow: 3px 3px 0 var(--shadow, var(--ink)); }
-  .ix-row { display: grid; grid-template-columns: minmax(0, 1fr) 106px 120px 68px 49px 45px; gap: 16px; align-items: baseline; padding: 10px 20px; border-top: 1px solid var(--line); }
+  .ix-row { display: grid; grid-template-columns: minmax(0, 1fr) 106px 120px 69px 50px 46px; gap: 16px; align-items: baseline; padding: 10px 20px; border-top: 1px solid var(--line); }
   .ix-row:first-child { border-top: 0; }
   .ix-head { font: 400 12px/1 var(--pixel); text-transform: uppercase; letter-spacing: var(--pixel-tracking); word-spacing: var(--pixel-word-spacing); color: var(--muted, inherit); padding-block: 14px; }
   .ix-head button { all: unset; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
