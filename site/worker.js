@@ -265,7 +265,7 @@ const SCRIPT = `<script>
   // Each dropdown field is exactly as wide as its open menu.
   for (const pick of document.querySelectorAll(".ix-pick")) {
     const m = pick.querySelector("ul"); m.style.cssText = "visibility:hidden;width:max-content;min-width:0"; m.hidden = false;
-    pick.closest(".ix-field").style.setProperty("--w", m.offsetWidth + "px");
+    pick.closest(".ix-field").style.setProperty("--w", Math.ceil(m.getBoundingClientRect().width) + 1 + "px");
     m.hidden = true; m.style.cssText = "";
   }
   f.addEventListener("input", apply);
@@ -316,7 +316,7 @@ const STYLE = `<style>
   .ix-head button[aria-sort="ascending"]::after { content: "\\2191"; opacity: 1; }
   .ix-head button[aria-sort="descending"]::after { content: "\\2193"; opacity: 1; }
   .ix-filters { display: grid; grid-template-columns: minmax(0, 1fr) repeat(5, auto); gap: 12px; margin: 0 0 12px; }
-  @media (min-width: 761px) { .ix-filters .ix-field { width: var(--w, 140px); } }
+  @media (min-width: 761px) { .ix-filters .ix-field { width: var(--w, 140px); min-width: 0; } .ix-filters .ix-field .ix-pick__list { width: 100%; min-width: 0; } }
   .ix-filters label, .ix-field { display: grid; gap: 6px; }
   .ix-pick { position: relative; }
   .ix-pick__btn { all: unset; box-sizing: border-box; width: 100%; min-height: 44px; padding: 10px 36px 10px 12px; border: 1px solid var(--ink); background: var(--paper-2, var(--paper)); color: var(--ink); font: 400 15px/1.2 var(--sans); cursor: pointer; position: relative; }
