@@ -283,7 +283,7 @@ const STYLE = `<style>
   .ix-note { color: var(--muted, inherit); max-width: 70ch; margin: 12px 0 24px; }
   .ix-note a { color: inherit; }
   .ix-list { list-style: none; margin: 0 0 24px; padding: 0; border: 1px solid var(--ink); background: var(--paper-2, var(--paper)); box-shadow: 3px 3px 0 var(--shadow, var(--ink)); }
-  .ix-row { display: grid; grid-template-columns: minmax(0, 1fr) 130px 120px 63px 60px; gap: 16px; align-items: baseline; padding: 10px 20px; border-top: 1px solid var(--line); }
+  .ix-row { display: grid; grid-template-columns: minmax(0, 1fr) 106px 120px 63px 60px; gap: 16px; align-items: baseline; padding: 10px 20px; border-top: 1px solid var(--line); }
   .ix-row:first-child { border-top: 0; }
   .ix-head { font: 400 12px/1 var(--pixel); text-transform: uppercase; letter-spacing: var(--pixel-tracking); word-spacing: var(--pixel-word-spacing); color: var(--muted, inherit); padding-block: 14px; }
   .ix-head button { all: unset; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
@@ -315,7 +315,7 @@ const STYLE = `<style>
   .ix-has, .ix-lang, .ix-access { font-size: 15px; }
   .ix-ac { display: inline-flex; align-items: center; gap: 6px; font: 400 13px/1 var(--pixel); letter-spacing: var(--pixel-tracking); word-spacing: .15em; white-space: nowrap; }
   .ix-ac svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-  .ix-has { display: flex; flex-wrap: nowrap; gap: 10px; }
+  .ix-has { display: flex; flex-wrap: nowrap; gap: 4px; }
   .ix-k { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
   .ix-k svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
   .ix-k > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
