@@ -183,7 +183,7 @@ const STYLE = `<style>
   .ix-note { color: var(--muted, inherit); max-width: 70ch; margin: 12px 0 24px; }
   .ix-note a { color: inherit; }
   .ix-list { list-style: none; margin: 0 0 24px; padding: 0; border: 1px solid var(--ink); background: var(--paper-2, var(--paper)); box-shadow: 3px 3px 0 var(--shadow, var(--ink)); }
-  .ix-row { display: grid; grid-template-columns: minmax(0, 2.4fr) 1.2fr 1.2fr .8fr 1.1fr; gap: 20px; align-items: baseline; padding: 12px 20px; border-top: 1px solid var(--line); }
+  .ix-row { display: grid; grid-template-columns: minmax(0, 2.4fr) 1.2fr 1.2fr .8fr 1.1fr; gap: 20px; align-items: baseline; padding: 10px 20px; border-top: 1px solid var(--line); }
   .ix-row:first-child { border-top: 0; }
   .ix-head { font: 400 12px/1 var(--pixel); text-transform: uppercase; letter-spacing: var(--pixel-tracking); word-spacing: var(--pixel-word-spacing); color: var(--muted, inherit); padding-block: 14px; }
   .ix-head button { all: unset; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
@@ -199,7 +199,7 @@ const STYLE = `<style>
   .ix-row[hidden] { display: none; }
   .ix-site b { display: block; font: 400 22px/1.15 var(--serif); }
   .ix-site { min-width: 0; }
-  .ix-site span { display: block; font-size: 12px; line-height: 1.4; color: var(--muted, inherit); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ix-site span { display: block; font-size: 11px; line-height: 1.3; color: var(--muted, inherit); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ix-has, .ix-lang, .ix-access { font-size: 15px; }
   .ix-st { font: 400 12px/1 var(--pixel); text-transform: uppercase; letter-spacing: var(--pixel-tracking); word-spacing: var(--pixel-word-spacing); white-space: nowrap; }
   .ix-st::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; background: currentColor; }
