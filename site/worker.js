@@ -218,7 +218,7 @@ function main(list, st) {
       <h2>Sites you can search</h2>
       <p class="ix-note">Last check${ago}: ${up} up${lim ? `, ${lim} limited` : ""}, ${list.filter((c) => nowOf(st[c.id]) === "down").length} down, out of ${list.length} sites. We check each site's front page every 6 hours.</p>
       <form class="ix-filters" role="search" onsubmit="return false">
-        <label><span>Search</span><input type="search" name="q" placeholder="Name or what it has" autocomplete="off"></label>
+        <label><span>Search</span><input type="search" name="q" placeholder="A site name or &quot;anime&quot;" autocomplete="off"></label>
         <div class="ix-field"><span id="ix-has-l">Category</span><div class="ix-pick">
           <input type="hidden" name="has" value="">
           <button type="button" class="ix-pick__btn" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="ix-has-l"><span class="ix-pick__val">All</span></button>
