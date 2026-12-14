@@ -1,4 +1,4 @@
-// Deployed by .github/workflows/deploy-site.yml on every push to main that touches site/.
+// Deployed by .github/workflows/deploy-site.yml on every push to main that touches website/.
 {
   "name": "holyarrs-indexers",
   "account_id": "e8d42c7267f5a78583b3ee8ff7356c37",

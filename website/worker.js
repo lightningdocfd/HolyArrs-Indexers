@@ -16,7 +16,7 @@ const BASE = "/add-ons/indexers";
 const HOME = `${SITE}${BASE}/`;
 // The share cover follows holyarrs.com's seasonal covers; swap the file with the season.
 const COVER = "xmas-indexers-1200x630.jpg";
-const COVER_SRC = `https://raw.githubusercontent.com/${REPO}/main/site/img/${COVER}`;
+const COVER_SRC = `https://raw.githubusercontent.com/${REPO}/main/website/img/${COVER}`;
 // The shell (header, footer, styles) comes from the plugins page, the closest page in kind.
 const SHELL = `${SITE}/add-ons/plugins/`;
 

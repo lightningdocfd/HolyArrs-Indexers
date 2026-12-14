@@ -23,7 +23,7 @@
 </p>
 
 > [!NOTE]
-> HolyArrs checks this list once a day. A card merged here reaches every install within a day, with no app update. The full list, with which sites answer right now, is on [indexers.holyarrs.com](https://holyarrs.com/add-ons/indexers/).
+> HolyArrs checks this list once a day. A card merged here reaches every install within a day, with no app update. The full list, with which sites answer right now, is on [holyarrs.com/add-ons/indexers](https://holyarrs.com/add-ons/indexers/).
 
 <a id="sites"></a>
 ## 🗂️ Sites
@@ -119,6 +119,8 @@ readers/            the json, rss and html readers
 cmd/cardcheck       checks every card offline (runs on every pull request)
 cmd/cardtry         tries a card on the real site and saves its answer
 cmd/bundle          writes all cards to dist/cards.json
+cmd/sign            signs that list, the file HolyArrs downloads
+website/            the page at holyarrs.com/add-ons/indexers
 docs/               how cards work, making a card, the guide for AI
                     assistants, the template and the cover
 .github/            the guide for adding a site, the forms and the check
