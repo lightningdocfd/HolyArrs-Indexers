@@ -5,7 +5,7 @@
   "about": "A made-up tracker that shows how an announce entry is written.",
   "kinds": ["movie", "tv"],
   "network": {"name": "ExampleNet", "server": "irc.example.org:6697", "sign_in": "sasl"},
-  "channel": {"name": "#announce", "invite_command": "ExampleBot enter {nick} {invite_key}"},
+  "channel": {"name": "#announce", "invite_command": "ExampleBot letmein {invite_key} {nick}"},
   "announcers": ["ExampleBot"],
   "lines": [
     {"pattern": "^New in (?P<category>[^:]+): (?P<title>.+?) \\((?P<size>[0-9.]+ [KMGT]iB)\\)$"},
