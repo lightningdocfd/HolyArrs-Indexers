@@ -204,9 +204,11 @@ An entry is the folder `announce/<id>/` with three files. Copy [the made-up exam
 
 Entry folders take no other keys.
 
-**Where the values may come from.** The site's own help pages or rules, its staff, or what you see in the channel with your own account, if the site lets you share it. Never copy or convert a definition from autobrr or any other GPL program, or from another project's site files. Say which it was in `source`.
+The check holds an entry to the same limits HolyArrs does. `invite_command` goes to a bot, never to a services account such as NickServ, a channel or a list, and HolyArrs shows it before a person sends it. `server` is a public host name.
 
-A changed line pattern reaches the rules people already set up. A new server, channel or download host does not: HolyArrs tells them, and they add the site again, so a list change never sends a saved key somewhere new.
+**What reaches people later.** Changes to `lines`, `fields`, `secret_fields`, `accept_notice` and `multiline_timeout_ms` reach rules already set up. A change to anything else (server, sign-in, channel, invite command, announcers or url) is never applied by itself: HolyArrs tells people, and they add the site again. An entry taken out of the list switches its rules off.
+
+**Where the values may come from.** The site's own help pages or rules, its staff, or what you see in the channel with your own account, if the site lets you share it. Never copy or convert a definition from autobrr or any other GPL program, or from another project's site files. Say which it was in `source`.
 
 ## From this repo to HolyArrs
 

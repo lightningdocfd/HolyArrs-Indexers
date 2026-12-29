@@ -1,6 +1,7 @@
 package card
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -50,6 +51,37 @@ func TestAnnounceSampleMustMatch(t *testing.T) {
 	for _, sample := range []string{"", "something else", "New in TV: A (1 GiB)\n"} {
 		if _, err := f.Announce.Read(sample); err == nil {
 			t.Errorf("%q was read", sample)
+		}
+	}
+}
+
+// The same file as the app's, so neither side accepts what the other does not.
+func TestAnnounceSharedCases(t *testing.T) {
+	b, err := os.ReadFile("testdata/announce_cases.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var x struct {
+		Cases []struct {
+			Name  string          `json:"name"`
+			OK    bool            `json:"ok"`
+			Entry json.RawMessage `json:"entry"`
+		} `json:"cases"`
+		Escapes [][2]string `json:"escapes"`
+	}
+	if err := json.Unmarshal(b, &x); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range x.Cases {
+		if _, err := ParseAnnounce(c.Entry); (err == nil) != c.OK {
+			t.Errorf("%s: want ok %v, got %v", c.Name, c.OK, err)
+		}
+	}
+	a := &Announce{Lines: []AnnounceLine{{Pattern: "^(?P<title>.+)$"}}, URL: "https://t.example/{title}"}
+	for _, e := range x.Escapes {
+		got, err := a.Read(e[0])
+		if err != nil || got[0].URL != "https://t.example/"+e[1] {
+			t.Errorf("%q: %+v %v", e[0], got, err)
 		}
 	}
 }

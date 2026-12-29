@@ -21,8 +21,11 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"regexp/syntax"
+	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 // AnnounceVersion is the announce entry format HolyArrs understands. It skips
@@ -68,14 +71,26 @@ type AnnounceLine struct {
 	Optional bool   `json:"optional,omitempty"`
 }
 
-// The limits HolyArrs puts on a rule; an entry over one is not offered.
+// The limits HolyArrs puts on a rule; an entry over one is not offered, so it
+// is not published. testdata/announce_cases.json is the same file as in the
+// app, and both run it.
 const (
 	maxLines        = 12
 	maxPatternBytes = 2000
+	// maxInsts caps the compiled size of all patterns together.
+	maxInsts     = 4000
+	maxMultiline = 600000
 )
 
 var (
-	urlHole      = regexp.MustCompile(`\{([A-Za-z0-9_]+)(\|raw)?\}`)
+	urlHole  = regexp.MustCompile(`\{([A-Za-z0-9_]+)(\|raw)?\}`)
+	varName  = regexp.MustCompile(`^[A-Za-z0-9_]+$`)
+	origin   = regexp.MustCompile(`^https://([A-Za-z0-9.\-]+|\[[0-9A-Fa-f:.]+\])(:[0-9]{1,5})?(/|$)`)
+	onlyHole = regexp.MustCompile(`^(\{[A-Za-z0-9_]+(\|raw)?\})+$`)
+	hostName = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+([a-z]{2,63}|xn--[a-z0-9-]{2,59})$`)
+	botNick  = regexp.MustCompile("^[A-Za-z_`^|\\[\\]\\\\][A-Za-z0-9_`^|\\[\\]\\\\-]*$")
+	// Query names trackers use for a personal key.
+	keyNames     = []string{"authkey", "torrent_pass", "passkey", "pass", "key", "apikey", "api_key", "rss_key", "token", "secret", "auth", "sid"}
 	releaseNames = []string{"title", "size", "category", "indexer", "uploader", "tags", "infohash", "freeleech", "freeleech_percent"}
 )
 
@@ -105,7 +120,7 @@ func (a *Announce) check() error {
 	if !idRe.MatchString(a.ID) {
 		bad("id %q: use 1-40 lowercase letters, numbers and dashes", a.ID)
 	}
-	if strings.TrimSpace(a.Name) == "" || len(a.Name) > 60 {
+	if strings.TrimSpace(a.Name) == "" || len(a.Name) > 60 || strings.IndexFunc(a.Name, unicode.IsControl) >= 0 {
 		bad("name: 1-60 characters")
 	}
 	if strings.TrimSpace(a.About) == "" || len(a.About) > 160 {
@@ -123,24 +138,35 @@ func (a *Announce) check() error {
 		bad("network.name: 1-60 characters")
 	}
 	host, port, err := net.SplitHostPort(a.Network.Server)
-	if n, perr := strconv.Atoi(port); err != nil || perr != nil || n < 1 || n > 65535 || !strings.Contains(host, ".") || net.ParseIP(host) != nil ||
-		strings.ContainsAny(host, " /\\@?#") || host != strings.ToLower(host) {
+	if n, perr := strconv.Atoi(port); err != nil || perr != nil || n < 1 || n > 65535 || !publicName(host) {
 		bad("network.server: a host name in lowercase and a port, as in irc.example.org:6697")
 	}
 	if !has([]string{"none", "nickserv", "sasl"}, a.Network.SignIn) {
 		bad(`network.sign_in: "none", "nickserv" or "sasl"`)
 	}
-	if len(a.Channel.Name) < 2 || !strings.ContainsAny(a.Channel.Name[:1], "#&+!") || strings.ContainsAny(a.Channel.Name, " ,\x07") {
+	if len(a.Channel.Name) < 2 || len(a.Channel.Name) > 200 || !strings.ContainsAny(a.Channel.Name[:1], "#&+!") || strings.ContainsAny(a.Channel.Name, " ,\x00\x07\r\n") {
 		bad("channel.name: starts with # & + or ! and has no space or comma")
 	}
 	if c := a.Channel.InviteCommand; c != "" {
 		rest := strings.NewReplacer("{nick}", "", "{channel}", "", InviteKey, "").Replace(c)
-		if len(strings.Fields(c)) < 2 || len(c) > 400 || strings.ContainsAny(rest, "{}\r\n") {
-			bad("channel.invite_command: a bot and its words, with only {nick}, {channel} and %s filled in", InviteKey)
+		bot, words := inviteParts(c)
+		// A services account (NickServ and the like) obeys whoever is signed
+		// in, and a channel or a list would say the key in public.
+		if words == "" || !botNick.MatchString(bot) || strings.HasSuffix(strings.ToLower(bot), "serv") ||
+			len(c) > 400 || strings.ContainsAny(rest, "{}\x00\r\n") {
+			bad("channel.invite_command: a bot's nick and its words, with only {nick}, {channel} and %s filled in; not a services account, a channel or a list", InviteKey)
 		}
 	}
-	if len(a.Announcers) == 0 {
-		bad("announcers: at least one nick")
+	if len(a.Announcers) == 0 || slices.ContainsFunc(a.Announcers, func(n string) bool { return strings.TrimSpace(n) == "" }) {
+		bad("announcers: at least one nick, none empty")
+	}
+	for _, n := range a.SecretFields {
+		if !varName.MatchString(n) {
+			bad("secret_fields: %q is not a group name", n)
+		}
+	}
+	if a.MultilineTimeoutMS > maxMultiline {
+		bad("multiline_timeout_ms: up to %d", maxMultiline)
 	}
 	groups := a.checkLines(bad)
 	a.checkURL(groups, bad)
@@ -159,7 +185,14 @@ func (a *Announce) checkLines(bad func(string, ...any)) map[string]bool {
 	if len(a.Lines) == 0 || len(a.Lines) > maxLines {
 		bad("lines: 1 to %d patterns", maxLines)
 	}
+	insts := 0
 	for i, l := range a.Lines {
+		if n, err := programSize(l.Pattern); err == nil {
+			if insts += n; insts > maxInsts {
+				bad("line %d: the patterns are too costly to run (over %d steps)", i+1, maxInsts)
+				break
+			}
+		}
 		re, err := regexp.Compile(l.Pattern)
 		if err != nil || len(l.Pattern) > maxPatternBytes {
 			bad("line %d: not a pattern of up to %d bytes: %v", i+1, maxPatternBytes, err)
@@ -193,10 +226,17 @@ func (a *Announce) group(value string) string {
 }
 
 func (a *Announce) checkURL(groups map[string]bool, bad func(string, ...any)) {
-	rest, https := strings.CutPrefix(a.URL, "https://")
-	host, _, _ := strings.Cut(rest, "/")
-	if u, err := url.Parse("https://" + host); !https || err != nil || u.Hostname() == "" || u.User != nil || strings.ContainsAny(host, "{}?#") {
+	m := origin.FindStringSubmatch(a.URL)
+	var port int
+	if m != nil && m[2] != "" {
+		port, _ = strconv.Atoi(m[2][1:])
+	}
+	if m == nil || m[2] != "" && (port < 1 || port > 65535) {
 		bad("url: https:// and a fixed host, as in https://tracker.example/download/{id}")
+	}
+	// Every brace is a whole hole: {name} or {name|raw}.
+	if strings.ContainsAny(urlHole.ReplaceAllString(a.URL, ""), "{") {
+		bad("url: a { must begin {name} or {name|raw}")
 	}
 	for _, m := range urlHole.FindAllStringSubmatch(a.URL, -1) {
 		if m[1] != "passkey" && !groups[m[1]] {
@@ -205,13 +245,67 @@ func (a *Announce) checkURL(groups map[string]bool, bad func(string, ...any)) {
 	}
 	// A key typed into the address would be published with the entry.
 	_, query, _ := strings.Cut(a.URL, "?")
-	for _, part := range strings.Split(query, "&") {
+	query, _, _ = strings.Cut(query, "#")
+	for _, part := range strings.FieldsFunc(query, func(r rune) bool { return r == '&' || r == ';' }) {
 		name, value, _ := strings.Cut(part, "=")
-		if has([]string{"authkey", "torrent_pass", "passkey", "pass", "key", "apikey", "api_key", "rss_key", "token", "secret", "auth", "sid"}, strings.ToLower(name)) &&
-			value != "" && urlHole.ReplaceAllString(value, "") != "" {
+		if n, err := url.QueryUnescape(name); err == nil {
+			name = n
+		}
+		if value != "" && has(keyNames, strings.ToLower(strings.TrimSpace(name))) && !onlyHole.MatchString(value) {
 			bad("url: put {passkey} where the key goes, after %s=", name)
 		}
 	}
+}
+
+// publicName says host is a name on the public internet. A last label of
+// letters rules out every written form of an address, such as 127.1 or 0x7f.1.
+func publicName(host string) bool {
+	if !hostName.MatchString(host) {
+		return false
+	}
+	return !slices.ContainsFunc([]string{".localhost", ".localdomain", ".local", ".internal", ".lan", ".home.arpa"},
+		func(s string) bool { return strings.HasSuffix(host, s) })
+}
+
+// inviteParts splits an invite command the way HolyArrs sends it.
+func inviteParts(command string) (bot, words string) {
+	rest := strings.TrimSpace(command)
+	first, after, _ := strings.Cut(rest, " ")
+	if strings.EqualFold(first, "msg") || strings.EqualFold(first, "/msg") {
+		rest = strings.TrimSpace(after)
+	}
+	bot, words, _ = strings.Cut(rest, " ")
+	return bot, strings.TrimSpace(words)
+}
+
+// programSize is how many steps a pattern compiles to once its repeats are
+// written out, which is what matching it costs.
+func programSize(pattern string) (int, error) {
+	re, err := syntax.Parse(pattern, syntax.Perl)
+	if err != nil {
+		return 0, err
+	}
+	prog, err := syntax.Compile(re.Simplify())
+	if err != nil {
+		return 0, err
+	}
+	return len(prog.Inst), nil
+}
+
+// escapeValue writes an announced value into an address as HolyArrs does: a
+// space as %20, and a value of dots escaped so it cannot climb the path.
+func escapeValue(v string) string {
+	switch v {
+	case ".":
+		return "%2E"
+	case "..":
+		return "%2E%2E"
+	}
+	return strings.ReplaceAll(url.QueryEscape(v), "+", "%20")
+}
+
+func unsafeRaw(r rune) bool {
+	return unicode.IsSpace(r) || unicode.IsControl(r) || unicode.Is(unicode.Cf, r)
 }
 
 // Announced is what one sample announce gives.
@@ -270,9 +364,12 @@ func (a *Announce) Read(sample string) ([]Announced, error) {
 				missing = n
 			}
 			if strings.HasSuffix(h, "|raw}") {
+				if strings.IndexFunc(vars[n], unsafeRaw) >= 0 {
+					missing = n + " without a space or control character"
+				}
 				return vars[n]
 			}
-			return url.QueryEscape(vars[n])
+			return escapeValue(vars[n])
 		})
 		if missing != "" || vars[a.group("title")] == "" {
 			return nil, fmt.Errorf("the announce ending at sample line %d has no %s", at, orTitle(missing))
