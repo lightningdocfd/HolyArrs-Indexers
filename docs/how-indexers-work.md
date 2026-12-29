@@ -198,6 +198,7 @@ An entry is the folder `announce/<id>/` with three files. Copy [the made-up exam
 | `announcers` | yes | The bot nicks that post announces |
 | `lines` | yes | One Go regular expression per line of an announce, with named groups. `(?P<title>...)` is needed; `optional: true` marks a line that may be missing |
 | `url` | yes | The download address: `https://`, a fixed host, `{group}` for a named group and `{passkey}` for the person's key. One personal key only |
+| `free_words` | | The tracker's own words for free in the `freeleech` group. HolyArrs itself knows `freeleech`, `free`, `yes` and `true`, and a `freeleech_percent` of 100. Up to 20 words of 40 characters |
 | `fields`, `secret_fields`, `accept_notice`, `multiline_timeout_ms` | | As HolyArrs' own announce rules use them |
 | `source` | yes | Where the server, channel and line format came from |
 | `maintainers` | yes | GitHub names |
@@ -206,7 +207,7 @@ Entry folders take no other keys.
 
 The check holds an entry to the same limits HolyArrs does. `invite_command` goes to a bot, never to a services account such as NickServ, a channel or a list, and HolyArrs shows it before a person sends it. `server` is a public host name.
 
-**What reaches people later.** Changes to `lines`, `fields`, `secret_fields`, `accept_notice` and `multiline_timeout_ms` reach rules already set up. A change to anything else (server, sign-in, channel, invite command, announcers or url) is never applied by itself: HolyArrs tells people, and they add the site again. An entry taken out of the list switches its rules off.
+**What reaches people later.** Changes to `lines`, `fields`, `secret_fields`, `free_words`, `accept_notice` and `multiline_timeout_ms` reach rules already set up. A change to anything else (server, sign-in, channel, invite command, announcers or url) is never applied by itself: HolyArrs tells people, and they add the site again. An entry taken out of the list switches its rules off.
 
 **Where the values may come from.** The site's own help pages or rules, its staff, or what you see in the channel with your own account, if the site lets you share it. Never copy or convert a definition from autobrr or any other GPL program, or from another project's site files. Say which it was in `source`.
 

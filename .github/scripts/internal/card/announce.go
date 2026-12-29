@@ -57,12 +57,14 @@ type Announce struct {
 	Lines      []AnnounceLine `json:"lines"`
 	URL        string         `json:"url"`
 	// Fields says which named group feeds a value HolyArrs knows by another name.
-	Fields             map[string]string `json:"fields,omitempty"`
-	SecretFields       []string          `json:"secret_fields,omitempty"`
-	AcceptNotice       bool              `json:"accept_notice,omitempty"`
-	MultilineTimeoutMS int               `json:"multiline_timeout_ms,omitempty"`
-	Source             string            `json:"source"`
-	Maintainers        []string          `json:"maintainers"`
+	Fields       map[string]string `json:"fields,omitempty"`
+	SecretFields []string          `json:"secret_fields,omitempty"`
+	// FreeWords are the tracker's own words for free, beside HolyArrs' own.
+	FreeWords          []string `json:"free_words,omitempty"`
+	AcceptNotice       bool     `json:"accept_notice,omitempty"`
+	MultilineTimeoutMS int      `json:"multiline_timeout_ms,omitempty"`
+	Source             string   `json:"source"`
+	Maintainers        []string `json:"maintainers"`
 }
 
 // AnnounceLine is one line of an announce.
@@ -80,6 +82,8 @@ const (
 	// maxInsts caps the compiled size of all patterns together.
 	maxInsts     = 4000
 	maxMultiline = 600000
+	maxFreeWords = 20
+	maxFreeBytes = 40
 )
 
 var (
@@ -166,6 +170,9 @@ func (a *Announce) check() error {
 		if !varName.MatchString(n) {
 			bad("secret_fields: %q is not a group name", n)
 		}
+	}
+	if len(a.FreeWords) > maxFreeWords || slices.ContainsFunc(a.FreeWords, func(w string) bool { return strings.TrimSpace(w) == "" || len(w) > maxFreeBytes }) {
+		bad("free_words: up to %d words of 1 to %d characters", maxFreeWords, maxFreeBytes)
 	}
 	if a.MultilineTimeoutMS > maxMultiline {
 		bad("multiline_timeout_ms: up to %d", maxMultiline)
