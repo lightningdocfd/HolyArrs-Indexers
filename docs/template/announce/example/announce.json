@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "id": "example",
+  "name": "Example Tracker",
+  "about": "A made-up tracker that shows how an announce entry is written.",
+  "kinds": ["movie", "tv"],
+  "network": {"name": "ExampleNet", "server": "irc.example.org:6697", "sign_in": "sasl"},
+  "channel": {"name": "#announce", "invite_command": "ExampleBot enter {nick} {invite_key}"},
+  "announcers": ["ExampleBot"],
+  "lines": [
+    {"pattern": "^New in (?P<category>[^:]+): (?P<title>.+?) \\((?P<size>[0-9.]+ [KMGT]iB)\\)$"},
+    {"pattern": "^Get it at https://tracker\\.example\\.org/release/(?P<id>[0-9]+)$"}
+  ],
+  "url": "https://tracker.example.org/download/{id}?passkey={passkey}",
+  "source": "Made up for this template. No real site announces like this.",
+  "maintainers": ["your-github-name"]
+}

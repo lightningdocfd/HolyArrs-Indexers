@@ -1,0 +1,14 @@
+[
+  {
+    "title": "Some.Movie.2020.1080p.WEB-DL-GRP",
+    "size": "4.2 GiB",
+    "category": "Movies",
+    "url": "https://tracker.example.org/download/101?passkey={passkey}"
+  },
+  {
+    "title": "Some.Show.S01E02.720p.WEB-GRP",
+    "size": "900 MiB",
+    "category": "TV",
+    "url": "https://tracker.example.org/download/102?passkey={passkey}"
+  }
+]

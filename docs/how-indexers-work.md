@@ -12,6 +12,7 @@ This page is the reference. To write a card, start with [making indexers](making
 - [The readers](#the-readers)
 - [Fields](#fields)
 - [Reader settings](#reader-settings)
+- [IRC announce entries](#irc-announce-entries)
 - [From this repo to HolyArrs](#from-this-repo-to-holyarrs)
 - [Versions](#versions)
 
@@ -174,6 +175,38 @@ A field is a short string or an object:
 - `skip_categories`: drop results of these categories.
 - `signed_out_if`: words on the page that mean the sign-in ran out. Only for sites with an account.
 - `blocked_if`: words in the first 64 KB of the page that mean a bot check or a block, in any case.
+
+## IRC announce entries
+
+Some trackers announce each new release in an IRC channel. An announce entry tells HolyArrs where that channel is and how to read it, so a person picks their site and types only their nick, password and keys. It needs a HolyArrs with IRC announce; older ones ignore entries.
+
+An entry is the folder `announce/<id>/` with three files. Copy [the made-up example](template/announce/example/announce.json).
+
+| File | What it is |
+|---|---|
+| `announce.json` | The entry, described below |
+| `sample.txt` | Announce lines in the site's format, with made-up titles and ids. No nicks, keys or anything else personal |
+| `expected.json` | The title, size, category and download address the patterns find. `cardcheck -write announce/<id>` writes it |
+
+| Key | Required | What it is |
+|---|---|---|
+| `format` | yes | `1`. HolyArrs skips entries with a higher number than it knows |
+| `id`, `name`, `about` | yes | As on a card |
+| `kinds` | yes | `movie`, `tv`, `music` |
+| `network` | yes | `name`, `server` (`host:port`; TLS is always used) and `sign_in`: `none`, `nickserv` or `sasl` |
+| `channel` | yes | `name`; `key: true` when the channel has a key; `invite_command` when a bot lets people in, with `{nick}`, `{channel}` and `{invite_key}` filled in |
+| `announcers` | yes | The bot nicks that post announces |
+| `lines` | yes | One Go regular expression per line of an announce, with named groups. `(?P<title>...)` is needed; `optional: true` marks a line that may be missing |
+| `url` | yes | The download address: `https://`, a fixed host, `{group}` for a named group and `{passkey}` for the person's key. One personal key only |
+| `fields`, `secret_fields`, `accept_notice`, `multiline_timeout_ms` | | As HolyArrs' own announce rules use them |
+| `source` | yes | Where the server, channel and line format came from |
+| `maintainers` | yes | GitHub names |
+
+Entry folders take no other keys.
+
+**Where the values may come from.** The site's own help pages or rules, its staff, or what you see in the channel with your own account, if the site lets you share it. Never copy or convert a definition from autobrr or any other GPL program, or from another project's site files. Say which it was in `source`.
+
+A changed line pattern reaches the rules people already set up. A new server, channel or download host does not: HolyArrs tells them, and they add the site again, so a list change never sends a saved key somewhere new.
 
 ## From this repo to HolyArrs
 

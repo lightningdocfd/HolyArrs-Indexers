@@ -1,0 +1,4 @@
+New in Movies: Some.Movie.2020.1080p.WEB-DL-GRP (4.2 GiB)
+Get it at https://tracker.example.org/release/101
+New in TV: Some.Show.S01E02.720p.WEB-GRP (900 MiB)
+Get it at https://tracker.example.org/release/102

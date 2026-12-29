@@ -23,3 +23,5 @@ A site with an account? [Ask for it](https://github.com/HolyArrs/HolyArrs-Indexe
 A site that changed is fixed the same way: correct the card, save a fresh answer, open a pull request.
 
 Changes to anything else, such as the tools or the page, are welcome too. Open them as their own pull request.
+
+An IRC announce entry, `announce/<id>/`, says how a tracker announces in IRC. See [IRC announce entries](../docs/how-indexers-work.md#irc-announce-entries). Write it from the site's own pages or rules, its staff, or what you see in its channel, if the site lets you share that. Never copy or convert it from autobrr, another GPL program or another project's site files, and say in `source` where it came from.

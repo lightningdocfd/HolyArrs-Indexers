@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 
 	"github.com/HolyArrs/HolyArrs-Indexers/scripts/internal/card"
 )
@@ -49,8 +50,15 @@ func main() {
 		}
 		sort.Strings(dirs)
 	}
-	bad := 0
+	bad, announce := 0, 0
 	for _, d := range dirs {
+		if filepath.Base(filepath.Dir(filepath.Clean(d))) == "announce" || strings.Contains(filepath.ToSlash(d), "/announce/") {
+			announce++
+			if !check(d, *write) {
+				bad++
+			}
+			continue
+		}
 		f, err := card.OpenFolder(d)
 		if err == nil && *write {
 			err = f.WriteExpected()
@@ -68,15 +76,45 @@ func main() {
 		}
 		fmt.Printf("✓ %s\n", d)
 	}
+	if all {
+		entries, err := card.AnnounceDirs()
+		if err != nil {
+			fail("%v", err)
+		}
+		announce += len(entries)
+		dirs = append(dirs, entries...)
+		for _, d := range entries {
+			if !check(d, *write) {
+				bad++
+			}
+		}
+	}
 	if all && bad == 0 {
 		if err := card.CheckList(); err != nil {
 			fail("✗ %v", err)
 		}
 	}
-	fmt.Printf("\n%d cards, %d with problems\n", len(dirs), bad)
+	fmt.Printf("\n%d cards, %d announce entries, %d with problems\n", len(dirs)-announce, announce, bad)
 	if bad > 0 {
 		os.Exit(1)
 	}
+}
+
+// check reports on one announce folder.
+func check(dir string, write bool) bool {
+	f, err := card.OpenAnnounce(dir)
+	if err == nil && write {
+		err = f.WriteExpected()
+	}
+	if err == nil {
+		err = f.Verify()
+	}
+	if err != nil {
+		fmt.Printf("✗ %s\n  %v\n", dir, indent(err.Error()))
+		return false
+	}
+	fmt.Printf("✓ %s\n", dir)
+	return true
 }
 
 func indent(s string) string {

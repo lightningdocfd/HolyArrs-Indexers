@@ -59,7 +59,7 @@ jobs:
           new = json.load(open(sys.argv[2]))
           if new["counter"] <= live["counter"]:
               sys.exit(f"counter {new['counter']} is not above the published {live['counter']}")
-          print("same=" + ("true" if live["cards"] == new["cards"] and live["format"] == new["format"] else "false"))
+          print("same=" + ("true" if live["cards"] == new["cards"] and live.get("announce") == new.get("announce") and live["format"] == new["format"] else "false"))
           PY
       - name: Sign
         if: steps.same.outputs.same != 'true'

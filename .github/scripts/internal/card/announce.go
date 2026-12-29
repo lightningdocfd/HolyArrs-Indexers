@@ -1,0 +1,387 @@
+package card
+
+// An announce entry says how a tracker announces new releases in IRC, so
+// HolyArrs can set the site up from the person's nick, password and keys
+// alone. The entries go in their own section of the list: a HolyArrs that
+// knows nothing of them ignores it, while an unknown key on a card would
+// cost it that card.
+//
+// An entry folder, announce/<id>, holds announce.json, sample.txt (made-up
+// lines in the site's format, one announce after another) and expected.json,
+// what the line patterns must find in them.
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"net/url"
+	"os"
+	"path/filepath"
+	"reflect"
+	"regexp"
+	"strconv"
+	"strings"
+)
+
+// AnnounceVersion is the announce entry format HolyArrs understands. It skips
+// entries with a higher number.
+const AnnounceVersion = 1
+
+// InviteKey is the hole in an invite command for the key a person types.
+const InviteKey = "{invite_key}"
+
+// Announce is one tracker's IRC announce channel and how to read it.
+type Announce struct {
+	Schema  string   `json:"$schema,omitempty"`
+	Format  int      `json:"format"`
+	ID      string   `json:"id"`
+	Name    string   `json:"name"`
+	About   string   `json:"about"`
+	Kinds   []string `json:"kinds"`
+	Network struct {
+		Name   string `json:"name"`
+		Server string `json:"server"` // host:port, always over TLS
+		SignIn string `json:"sign_in"`
+	} `json:"network"`
+	Channel struct {
+		Name          string `json:"name"`
+		Key           bool   `json:"key,omitempty"`
+		InviteCommand string `json:"invite_command,omitempty"`
+	} `json:"channel"`
+	Announcers []string       `json:"announcers"`
+	Lines      []AnnounceLine `json:"lines"`
+	URL        string         `json:"url"`
+	// Fields says which named group feeds a value HolyArrs knows by another name.
+	Fields             map[string]string `json:"fields,omitempty"`
+	SecretFields       []string          `json:"secret_fields,omitempty"`
+	AcceptNotice       bool              `json:"accept_notice,omitempty"`
+	MultilineTimeoutMS int               `json:"multiline_timeout_ms,omitempty"`
+	Source             string            `json:"source"`
+	Maintainers        []string          `json:"maintainers"`
+}
+
+// AnnounceLine is one line of an announce.
+type AnnounceLine struct {
+	Pattern  string `json:"pattern"`
+	Optional bool   `json:"optional,omitempty"`
+}
+
+// The limits HolyArrs puts on a rule; an entry over one is not offered.
+const (
+	maxLines        = 12
+	maxPatternBytes = 2000
+)
+
+var (
+	urlHole      = regexp.MustCompile(`\{([A-Za-z0-9_]+)(\|raw)?\}`)
+	releaseNames = []string{"title", "size", "category", "indexer", "uploader", "tags", "infohash", "freeleech", "freeleech_percent"}
+)
+
+// ParseAnnounce reads and checks an entry. Unknown keys are refused.
+func ParseAnnounce(b []byte) (*Announce, error) {
+	if len(b) > MaxBytes {
+		return nil, fmt.Errorf("the entry is %d KB; the most is %d KB", len(b)>>10, MaxBytes>>10)
+	}
+	d := json.NewDecoder(bytes.NewReader(b))
+	d.DisallowUnknownFields()
+	var a Announce
+	if err := d.Decode(&a); err != nil {
+		return nil, fmt.Errorf("not an announce entry: %w", err)
+	}
+	if err := a.check(); err != nil {
+		return nil, err
+	}
+	return &a, nil
+}
+
+func (a *Announce) check() error {
+	var errs []error
+	bad := func(f string, x ...any) { errs = append(errs, fmt.Errorf(f, x...)) }
+	if a.Format != AnnounceVersion {
+		bad("format must be %d", AnnounceVersion)
+	}
+	if !idRe.MatchString(a.ID) {
+		bad("id %q: use 1-40 lowercase letters, numbers and dashes", a.ID)
+	}
+	if strings.TrimSpace(a.Name) == "" || len(a.Name) > 60 {
+		bad("name: 1-60 characters")
+	}
+	if strings.TrimSpace(a.About) == "" || len(a.About) > 160 {
+		bad("about: one short line, up to 160 characters")
+	}
+	if len(a.Kinds) == 0 {
+		bad("kinds: at least one of movie, tv, music")
+	}
+	for _, k := range a.Kinds {
+		if !has([]string{"movie", "tv", "music"}, k) {
+			bad("kinds: %q is not movie, tv or music", k)
+		}
+	}
+	if strings.TrimSpace(a.Network.Name) == "" || len(a.Network.Name) > 60 {
+		bad("network.name: 1-60 characters")
+	}
+	host, port, err := net.SplitHostPort(a.Network.Server)
+	if n, perr := strconv.Atoi(port); err != nil || perr != nil || n < 1 || n > 65535 || !strings.Contains(host, ".") || net.ParseIP(host) != nil ||
+		strings.ContainsAny(host, " /\\@?#") || host != strings.ToLower(host) {
+		bad("network.server: a host name in lowercase and a port, as in irc.example.org:6697")
+	}
+	if !has([]string{"none", "nickserv", "sasl"}, a.Network.SignIn) {
+		bad(`network.sign_in: "none", "nickserv" or "sasl"`)
+	}
+	if len(a.Channel.Name) < 2 || !strings.ContainsAny(a.Channel.Name[:1], "#&+!") || strings.ContainsAny(a.Channel.Name, " ,\x07") {
+		bad("channel.name: starts with # & + or ! and has no space or comma")
+	}
+	if c := a.Channel.InviteCommand; c != "" {
+		rest := strings.NewReplacer("{nick}", "", "{channel}", "", InviteKey, "").Replace(c)
+		if len(strings.Fields(c)) < 2 || len(c) > 400 || strings.ContainsAny(rest, "{}\r\n") {
+			bad("channel.invite_command: a bot and its words, with only {nick}, {channel} and %s filled in", InviteKey)
+		}
+	}
+	if len(a.Announcers) == 0 {
+		bad("announcers: at least one nick")
+	}
+	groups := a.checkLines(bad)
+	a.checkURL(groups, bad)
+	if strings.TrimSpace(a.Source) == "" {
+		bad("source: say where the server, channel and line format came from")
+	}
+	if len(a.Maintainers) == 0 {
+		bad("maintainers: at least one GitHub name")
+	}
+	return errors.Join(errs...)
+}
+
+// checkLines checks the patterns and gives the named groups they define.
+func (a *Announce) checkLines(bad func(string, ...any)) map[string]bool {
+	groups := map[string]bool{}
+	if len(a.Lines) == 0 || len(a.Lines) > maxLines {
+		bad("lines: 1 to %d patterns", maxLines)
+	}
+	for i, l := range a.Lines {
+		re, err := regexp.Compile(l.Pattern)
+		if err != nil || len(l.Pattern) > maxPatternBytes {
+			bad("line %d: not a pattern of up to %d bytes: %v", i+1, maxPatternBytes, err)
+			continue
+		}
+		for _, n := range re.SubexpNames() {
+			if n == "passkey" {
+				bad("line %d: {passkey} is the person's own key, so no group may have that name", i+1)
+			} else if n != "" {
+				groups[n] = true
+			}
+		}
+	}
+	for field, group := range a.Fields {
+		if !has(releaseNames, field) || !groups[group] {
+			bad("fields: %q must be a value HolyArrs knows and %q a named group", field, group)
+		}
+	}
+	if !groups[a.group("title")] {
+		bad("lines: no (?P<title>...) group")
+	}
+	return groups
+}
+
+// group is the named group that feeds a value.
+func (a *Announce) group(value string) string {
+	if g := a.Fields[value]; g != "" {
+		return g
+	}
+	return value
+}
+
+func (a *Announce) checkURL(groups map[string]bool, bad func(string, ...any)) {
+	rest, https := strings.CutPrefix(a.URL, "https://")
+	host, _, _ := strings.Cut(rest, "/")
+	if u, err := url.Parse("https://" + host); !https || err != nil || u.Hostname() == "" || u.User != nil || strings.ContainsAny(host, "{}?#") {
+		bad("url: https:// and a fixed host, as in https://tracker.example/download/{id}")
+	}
+	for _, m := range urlHole.FindAllStringSubmatch(a.URL, -1) {
+		if m[1] != "passkey" && !groups[m[1]] {
+			bad("url: {%s} has no named group", m[1])
+		}
+	}
+	// A key typed into the address would be published with the entry.
+	_, query, _ := strings.Cut(a.URL, "?")
+	for _, part := range strings.Split(query, "&") {
+		name, value, _ := strings.Cut(part, "=")
+		if has([]string{"authkey", "torrent_pass", "passkey", "pass", "key", "apikey", "api_key", "rss_key", "token", "secret", "auth", "sid"}, strings.ToLower(name)) &&
+			value != "" && urlHole.ReplaceAllString(value, "") != "" {
+			bad("url: put {passkey} where the key goes, after %s=", name)
+		}
+	}
+}
+
+// Announced is what one sample announce gives.
+type Announced struct {
+	Title    string `json:"title"`
+	Size     string `json:"size,omitempty"`
+	Category string `json:"category,omitempty"`
+	URL      string `json:"url"`
+}
+
+// Read runs the patterns over sample lines. Every line must belong to a whole
+// announce, so a pattern that stopped matching is noticed.
+func (a *Announce) Read(sample string) ([]Announced, error) {
+	var lines []string
+	for _, l := range strings.Split(sample, "\n") {
+		if l = strings.TrimRight(l, "\r"); l != "" {
+			lines = append(lines, l)
+		}
+	}
+	var out []Announced
+	for at := 0; at < len(lines); {
+		vars := map[string]string{}
+		first := at
+		for i, p := range a.Lines {
+			re, err := regexp.Compile(p.Pattern)
+			if err != nil {
+				return nil, err
+			}
+			var m []string
+			if at < len(lines) {
+				m = re.FindStringSubmatch(lines[at])
+			}
+			if m == nil {
+				if p.Optional && i > 0 {
+					continue
+				}
+				return nil, fmt.Errorf("sample line %d does not match line pattern %d", at+1, i+1)
+			}
+			for k, n := range re.SubexpNames() {
+				if n != "" {
+					vars[n] = m[k]
+				}
+			}
+			at++
+		}
+		if at == first {
+			return nil, fmt.Errorf("sample line %d matches no pattern", at+1)
+		}
+		var missing string
+		link := urlHole.ReplaceAllStringFunc(a.URL, func(h string) string {
+			n := urlHole.FindStringSubmatch(h)[1]
+			if n == "passkey" {
+				return h
+			}
+			if vars[n] == "" {
+				missing = n
+			}
+			if strings.HasSuffix(h, "|raw}") {
+				return vars[n]
+			}
+			return url.QueryEscape(vars[n])
+		})
+		if missing != "" || vars[a.group("title")] == "" {
+			return nil, fmt.Errorf("the announce ending at sample line %d has no %s", at, orTitle(missing))
+		}
+		out = append(out, Announced{Title: vars[a.group("title")], Size: vars[a.group("size")], Category: vars[a.group("category")], URL: link})
+	}
+	if len(out) == 0 {
+		return nil, errors.New("sample.txt has no announce")
+	}
+	return out, nil
+}
+
+func orTitle(name string) string {
+	if name == "" {
+		return "title"
+	}
+	return name
+}
+
+// AnnounceFolder is a loaded announce folder.
+type AnnounceFolder struct {
+	Dir      string
+	Announce *Announce
+}
+
+// OpenAnnounce loads an announce folder and checks its file names.
+func OpenAnnounce(dir string) (*AnnounceFolder, error) {
+	b, err := os.ReadFile(filepath.Join(dir, "announce.json"))
+	if err != nil {
+		return nil, err
+	}
+	a, err := ParseAnnounce(b)
+	if err != nil {
+		return nil, err
+	}
+	if a.ID != filepath.Base(dir) {
+		return nil, fmt.Errorf("the folder is %q but the entry's id is %q; they must match", filepath.Base(dir), a.ID)
+	}
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	for _, e := range ents {
+		if !has([]string{"announce.json", "sample.txt", "expected.json"}, e.Name()) {
+			return nil, fmt.Errorf("%s: only announce.json, sample.txt and expected.json belong here", e.Name())
+		}
+	}
+	return &AnnounceFolder{Dir: dir, Announce: a}, nil
+}
+
+func (f *AnnounceFolder) read() ([]Announced, error) {
+	b, err := os.ReadFile(filepath.Join(f.Dir, "sample.txt"))
+	if err != nil {
+		return nil, errors.New("no sample.txt: add announce lines in the site's format, with made-up names and ids")
+	}
+	return f.Announce.Read(string(b))
+}
+
+// Verify compares the sample with expected.json.
+func (f *AnnounceFolder) Verify() error {
+	got, err := f.read()
+	if err != nil {
+		return err
+	}
+	b, err := os.ReadFile(filepath.Join(f.Dir, "expected.json"))
+	if err != nil {
+		return errors.New("no expected.json (cardcheck -write makes it from sample.txt)")
+	}
+	var want []Announced
+	if err := json.Unmarshal(b, &want); err != nil {
+		return fmt.Errorf("expected.json: %w", err)
+	}
+	if !reflect.DeepEqual(got, want) {
+		g, _ := json.Marshal(got)
+		return fmt.Errorf("the patterns do not give expected.json; they read %s", g)
+	}
+	return nil
+}
+
+// WriteExpected saves expected.json from the sample.
+func (f *AnnounceFolder) WriteExpected() error {
+	got, err := f.read()
+	if err != nil {
+		return err
+	}
+	var b bytes.Buffer
+	e := json.NewEncoder(&b)
+	e.SetEscapeHTML(false)
+	e.SetIndent("", "  ")
+	if err := e.Encode(got); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(f.Dir, "expected.json"), b.Bytes(), 0o644)
+}
+
+// AnnounceDirs lists the announce folders, in name order. None yet is fine.
+func AnnounceDirs() ([]string, error) {
+	ents, err := os.ReadDir("announce")
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, e := range ents {
+		if e.IsDir() {
+			out = append(out, filepath.Join("announce", e.Name()))
+		}
+	}
+	return out, nil
+}
