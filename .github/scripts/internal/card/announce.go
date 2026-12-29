@@ -90,7 +90,9 @@ var (
 	hostName = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+([a-z]{2,63}|xn--[a-z0-9-]{2,59})$`)
 	botNick  = regexp.MustCompile("^[A-Za-z_`^|\\[\\]\\\\][A-Za-z0-9_`^|\\[\\]\\\\-]*$")
 	// Query names trackers use for a personal key.
-	keyNames     = []string{"authkey", "torrent_pass", "passkey", "pass", "key", "apikey", "api_key", "rss_key", "token", "secret", "auth", "sid"}
+	keyNames     = []string{"authkey", "torrent_pass", "passkey", "pass", "key", "apikey", "api_key", "rss_key", "token", "secret", "auth", "sid", "torrentpass", "pk", "rsskey"}
+	words        = regexp.MustCompile(`[A-Za-z0-9]+`)
+	hexWord      = regexp.MustCompile(`^[0-9A-Fa-f]+$`)
 	releaseNames = []string{"title", "size", "category", "indexer", "uploader", "tags", "infohash", "freeleech", "freeleech_percent"}
 )
 
@@ -244,7 +246,10 @@ func (a *Announce) checkURL(groups map[string]bool, bad func(string, ...any)) {
 		}
 	}
 	// A key typed into the address would be published with the entry.
-	_, query, _ := strings.Cut(a.URL, "?")
+	path, query, _ := strings.Cut(a.URL, "?")
+	if p, _, _ := strings.Cut(path, "#"); pathKey(p) {
+		bad("url: the path reads like a key; put {passkey} where it goes")
+	}
 	query, _, _ = strings.Cut(query, "#")
 	for _, part := range strings.FieldsFunc(query, func(r rune) bool { return r == '&' || r == ';' }) {
 		name, value, _ := strings.Cut(part, "=")
@@ -255,6 +260,39 @@ func (a *Announce) checkURL(groups map[string]bool, bad func(string, ...any)) {
 			bad("url: put {passkey} where the key goes, after %s=", name)
 		}
 	}
+}
+
+// pathKey says a fixed part of the path reads like a personal key: the segment
+// after one named as a key, or a long run of letters and digits.
+func pathKey(path string) bool {
+	named := false
+	for i, segment := range strings.Split(path, "/") {
+		literal := urlHole.ReplaceAllString(segment, " ")
+		// The first parts are the scheme and the host.
+		if i > 2 {
+			if named && strings.TrimSpace(literal) != "" {
+				return true
+			}
+			for _, word := range words.FindAllString(literal, -1) {
+				if len(word) >= 16 && hexWord.MatchString(word) && mixed(word, 2) || len(word) >= 24 && mixed(word, 4) {
+					return true
+				}
+			}
+		}
+		named = has(keyNames, strings.ToLower(segment)) && segment != "auth" && segment != "sid"
+	}
+	return false
+}
+
+// mixed says a word has at least n digits and n letters.
+func mixed(word string, n int) bool {
+	digits := 0
+	for _, r := range word {
+		if r >= '0' && r <= '9' {
+			digits++
+		}
+	}
+	return digits >= n && len(word)-digits >= n
 }
 
 // publicName says host is a name on the public internet. A last label of
@@ -371,6 +409,9 @@ func (a *Announce) Read(sample string) ([]Announced, error) {
 			}
 			return escapeValue(vars[n])
 		})
+		if strings.Count(link, "%00") != strings.Count(a.URL, "%00") {
+			missing = "address without %00 from an announced value"
+		}
 		if missing != "" || vars[a.group("title")] == "" {
 			return nil, fmt.Errorf("the announce ending at sample line %d has no %s", at, orTitle(missing))
 		}
